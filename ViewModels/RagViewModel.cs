@@ -17,20 +17,27 @@ public partial class RagViewModel : ObservableObject
     [ObservableProperty]
     private ObservableCollection<RagDocument> _documents = [];
 
-    [ObservableProperty]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanDelete))]
     private RagDocument? _selectedDocument;
 
     [ObservableProperty]
     private string _statusMessage = string.Empty;
 
-    [ObservableProperty]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanIndex), nameof(CanDelete))]
     private bool _isProcessing;
 
-    [ObservableProperty]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanIndex))]
     private bool _hasDocuments;
 
-    [ObservableProperty]
-    private string _welcomeMessage = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanIndex), nameof(HasIndexTarget))]
+    private string _indexTarget = "";
+
+    [ObservableProperty] private bool _isRemoteIndex;
+    [ObservableProperty] private bool _isIndexing;
+
+    public bool CanIndex => HasDocuments && HasIndexTarget && !IsProcessing;
+    public bool HasIndexTarget => IndexTarget.Length > 0;
+    public bool CanDelete => SelectedDocument is not null && !IsProcessing;
 
     [ObservableProperty]
     private bool _useRag;
@@ -41,7 +48,7 @@ public partial class RagViewModel : ObservableObject
     [ObservableProperty]
     private double _ragMinSimilarity = 0.5;
 
-    [ObservableProperty]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsHybridMode))]
     private RetrievalMode _ragRetrievalMode = RetrievalMode.Hybrid;
 
     [ObservableProperty]
@@ -66,34 +73,46 @@ public partial class RagViewModel : ObservableObject
     {
         Application.Current.Dispatcher.Invoke(() =>
         {
-            // Sync without triggering save again (direct field access is intentional)
-            #pragma warning disable MVVMTK0034
-            if (_useRag != settings.UseRag) { _useRag = settings.UseRag; OnPropertyChanged(nameof(UseRag)); }
-            if (_ragTopK != settings.RagTopK) { _ragTopK = settings.RagTopK; OnPropertyChanged(nameof(RagTopK)); }
-            if (_ragMinSimilarity != settings.RagMinSimilarity) { _ragMinSimilarity = settings.RagMinSimilarity; OnPropertyChanged(nameof(RagMinSimilarity)); }
-            if (_ragRetrievalMode != settings.RagRetrievalMode) { _ragRetrievalMode = settings.RagRetrievalMode; OnPropertyChanged(nameof(RagRetrievalMode)); }
-            if (_rrfK != settings.RrfK) { _rrfK = settings.RrfK; OnPropertyChanged(nameof(RrfK)); }
-            if (_hybridBalance != settings.HybridBalance) { _hybridBalance = settings.HybridBalance; OnPropertyChanged(nameof(HybridBalance)); }
-            OnPropertyChanged(nameof(IsHybridMode));
-            #pragma warning restore MVVMTK0034
+            _embeddingCts?.Cancel();
+            ApplySettings(settings);
         });
     }
 
     private async Task InitializeAsync()
     {
-        await LoadSettingsAsync();
+        ApplySettings(await _settingsService.GetSettingsAsync());
         await LoadDocumentsAsync();
     }
 
-    private async Task LoadSettingsAsync()
+    private bool _loading;
+
+    private void ApplySettings(AppSettings settings)
     {
-        var settings = await _settingsService.GetSettingsAsync();
-        UseRag = settings.UseRag;
-        RagTopK = settings.RagTopK;
-        RagMinSimilarity = settings.RagMinSimilarity;
-        RagRetrievalMode = settings.RagRetrievalMode;
-        RrfK = settings.RrfK;
-        HybridBalance = settings.HybridBalance;
+        _loading = true;
+        try
+        {
+            UseRag = settings.UseRag;
+            RagTopK = settings.RagTopK;
+            RagMinSimilarity = settings.RagMinSimilarity;
+            RagRetrievalMode = settings.RagRetrievalMode;
+            RrfK = settings.RrfK;
+            HybridBalance = settings.HybridBalance;
+            IsRemoteIndex = false;
+            IndexTarget = "";
+            if (settings.UseLocalEmbeddings)
+            {
+                if (!string.IsNullOrEmpty(settings.LocalEmbeddingModel) &&
+                    EmbeddingModels.Available.TryGetValue(settings.LocalEmbeddingModel, out var model))
+                    IndexTarget = model.DisplayName;
+            }
+            else if (!settings.UseLocalLlm && !string.IsNullOrWhiteSpace(settings.ApiKey) &&
+                     ModelRouting.Select(settings) is ProviderRoute { EmbeddingModel: { } vector } route)
+            {
+                IndexTarget = $"{new Uri(route.Endpoint).Host} · {vector}";
+                IsRemoteIndex = true;
+            }
+        }
+        finally { _loading = false; }
     }
 
     async partial void OnUseRagChanged(bool value)
@@ -128,15 +147,24 @@ public partial class RagViewModel : ObservableObject
 
     private async Task SaveRagSettingsAsync()
     {
-        var settings = await _settingsService.GetSettingsAsync();
-        settings.UseRag = UseRag;
-        settings.RagTopK = RagTopK;
-        settings.RagMinSimilarity = RagMinSimilarity;
-        settings.RagRetrievalMode = RagRetrievalMode;
-        settings.RrfK = RrfK;
-        settings.HybridBalance = HybridBalance;
-        await _settingsService.SaveSettingsAsync(settings);
+        if (_loading) return;
+        var current = await _settingsService.GetSettingsAsync();
+        try
+        {
+            await _settingsService.SaveSettingsAsync(current with
+            {
+                UseRag = UseRag, RagTopK = RagTopK, RagMinSimilarity = RagMinSimilarity,
+                RagRetrievalMode = RagRetrievalMode, RrfK = RrfK, HybridBalance = HybridBalance,
+            });
+        }
+        catch (Exception)
+        {
+            ApplySettings(current);
+            StatusMessage = GetLocalizedString("Chat_SaveFailed");
+        }
     }
+
+    internal Task RefreshLibraryAsync() => LoadDocumentsAsync();
 
     private async Task LoadDocumentsAsync()
     {
@@ -148,105 +176,76 @@ public partial class RagViewModel : ObservableObject
     private void UpdateDocumentStatus()
     {
         HasDocuments = Documents.Count > 0;
-        if (!HasDocuments)
-        {
-            WelcomeMessage = GetLocalizedString("Validation_EmptyKnowledgeBase");
-        }
-        else
-        {
-            WelcomeMessage = "";
-        }
     }
 
     [RelayCommand]
     private async Task AddDocumentAsync()
     {
+        if (IsProcessing) return;
         var dialog = new OpenFileDialog
         {
-            Filter = "Wszystkie obsługiwane (*.txt;*.md;*.pdf;*.docx;*.json;*.csv;*.xml;*.html)|*.txt;*.md;*.markdown;*.pdf;*.docx;*.json;*.csv;*.xml;*.html;*.htm|PDF (*.pdf)|*.pdf|Word (*.docx)|*.docx|Tekstowe (*.txt;*.md)|*.txt;*.md;*.markdown|All files (*.*)|*.*",
+            Filter = $"{GetLocalizedString("KB_Documents")}|*.txt;*.md;*.markdown;*.pdf;*.docx;*.json;*.csv;*.xml;*.html;*.htm",
             Multiselect = true,
-            Title = "Wybierz pliki do bazy wiedzy RAG"
+            Title = GetLocalizedString("Btn_AddDocuments")
         };
 
-        if (dialog.ShowDialog() == true)
+        if (dialog.ShowDialog() != true) return;
+        IsProcessing = true;
+        try
         {
-            IsProcessing = true;
             foreach (var file in dialog.FileNames)
-            {
-                StatusMessage = $"Dodawanie {System.IO.Path.GetFileName(file)}...";
-                var doc = await _ragService.AddDocumentAsync(file);
-                Documents.Add(doc);
-            }
+                Documents.Add(await Task.Run(() => _ragService.AddDocumentAsync(file)));
+            StatusMessage = GetLocalizedString("Sources_Imported");
+        }
+        catch (Exception) { StatusMessage = GetLocalizedString("Sources_ImportError"); }
+        finally
+        {
             UpdateDocumentStatus();
-            
-            // Auto-generate embeddings
-            StatusMessage = "Generowanie embeddingów...";
-            _embeddingCts = new CancellationTokenSource();
-            var progress = new Progress<string>(msg => StatusMessage = msg);
-            
-            try
-            {
-                await _ragService.GenerateEmbeddingsAsync(progress, _embeddingCts.Token);
-                StatusMessage = "Dokumenty dodane i embeddingi wygenerowane!";
-                
-                // Auto-enable RAG if not already
-                if (!UseRag)
-                {
-                    UseRag = true;
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                StatusMessage = "Generowanie przerwane.";
-            }
-            catch (Exception ex)
-            {
-                StatusMessage = $"Błąd: {ex.Message}";
-            }
-            finally
-            {
-                IsProcessing = false;
-                _embeddingCts?.Dispose();
-                _embeddingCts = null;
-            }
+            IsProcessing = false;
         }
     }
 
     [RelayCommand]
     private async Task DeleteDocumentAsync()
     {
-        if (SelectedDocument == null) return;
-
-        await _ragService.DeleteDocumentAsync(SelectedDocument.Id);
-        Documents.Remove(SelectedDocument);
-        SelectedDocument = null;
-        StatusMessage = "Document deleted.";
-        UpdateDocumentStatus();
+        if (SelectedDocument is not { } target || IsProcessing) return;
+        try
+        {
+            await _ragService.DeleteDocumentAsync(target.Id);
+            Documents.Remove(target);
+            SelectedDocument = null;
+            StatusMessage = GetLocalizedString("Status_Ready");
+            UpdateDocumentStatus();
+        }
+        catch (Exception) { StatusMessage = GetLocalizedString("Common_Error"); }
     }
 
     [RelayCommand]
     private async Task GenerateEmbeddingsAsync()
     {
-        IsProcessing = true;
+        if (!CanIndex) return;
+        IsProcessing = IsIndexing = true;
         _embeddingCts = new CancellationTokenSource();
 
-        var progress = new Progress<string>(msg => StatusMessage = msg);
+        var source = _embeddingCts;
+        var progress = new Progress<string>(msg => { if (_embeddingCts == source) StatusMessage = msg; });
 
         try
         {
-            await _ragService.GenerateEmbeddingsAsync(progress, _embeddingCts.Token);
+            await _ragService.GenerateEmbeddingsAsync(progress, source.Token);
+            StatusMessage = GetLocalizedString("KB_Indexed");
         }
         catch (OperationCanceledException)
         {
-            StatusMessage = "Embedding generation cancelled.";
+            StatusMessage = GetLocalizedString("Status_Ready");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            StatusMessage = $"Error: {ex.Message}";
+            StatusMessage = GetLocalizedString("Chat_RequestFailed");
         }
         finally
         {
-            IsProcessing = false;
+            IsProcessing = IsIndexing = false;
             _embeddingCts?.Dispose();
             _embeddingCts = null;
         }

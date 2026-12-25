@@ -1,123 +1,35 @@
 # Changelog
 
-All notable changes to WPFLLM will be documented in this file.
+## 2.0.0 · 25 December 2026
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+[Release](https://github.com/DamianTarnowski/WPFLLM/releases/tag/v2.0.0) · [Upgrade guide](docs/GUIDE.md#upgrade-from-1x) · [Changes since 1.0.2](https://github.com/DamianTarnowski/WPFLLM/compare/9e9f622...v2.0.0)
 
-## [Unreleased]
+### Sources and chat
 
-## [1.0.2] - 2026-01-04
+- Search a separate sample library, your own text index or a read-only connection to [LLM Memory 2.0](docs/MEMORY.md).
+- Show complete lines within a UTF-8 evidence budget. Recheck quoted ranges before copying or drafting. Clear remote results when the connection changes.
+- Use Ziarno for provider routing, streaming, document analysis, optional title generation and embeddings. Review suggested titles or apply them automatically. Both modes support undo.
+- Parse the displayed document analysis from a single response. Show the embedding destination in the library before indexing.
+- Choose local CPU chat independently. Stop a response and reuse the session. A failed local request cannot silently switch to a provider.
 
-### Added
-- Microsoft Store publication support (MSIX packaging)
-- Test RAG button with usage instructions when input is empty
-- RAG/Debug buttons visibility tied to "Use RAG" toggle
+### Storage and installation
 
-### Changed
-- Default export format changed from Markdown to JSON for better import compatibility
-- Comprehensive test suite with **317 tests** (unit, integration, real API)
+- Keep the library when changing models. Identify vectors by model and source. Repair the full-text index and maintain it after imports, edits and deletions.
+- Protect newly saved credentials for the current Windows account. See [privacy and storage](PRIVACY.md).
+- Pin downloadable model revisions and verify required files, including external E5 weights. Support cancellation and resumed downloads.
+- Move the application and tools to .NET 11 and C# 15. Use the packaged Hugging Face tokenizer. Distribute the self-contained Windows ZIP and its checksum as release assets.
+- Add a temporary profile, an offline package check, an isolated PostgreSQL integration test and optional Kombajn replay. See [verification](docs/TESTING.md).
 
-### Fixed
-- Fixed startup crash caused by Icon property in MainWindow.xaml
-- Fixed XAML TypeConverterMarkupExtension error on app launch
+## 1.0.2 · 4 January 2026
 
-## [1.0.1] - 2026-01-03
+Added a Store packaging project and clearer RAG and debug controls. JSON became the default conversation export. Fixed WPF startup and XAML loading issues.
 
-### Added
-- MSIX packaging project for Microsoft Store
-- Store assets (logos, splash screen, icons)
-- Privacy policy document
-- Store submission guide
+## 1.0.1 · 3 January 2026
 
-### Fixed
-- Package identity and publisher ID configuration
+Added packaging assets and privacy documentation.
 
-## [1.0.0] - 2026-01-01
+## 1.0.0 · 1 January 2026
 
-### Added
+Initial desktop release with streaming conversations, SQLite, document import, hybrid retrieval, local E5 embeddings, document analysis and conversation export.
 
-#### Core Features
-- **Intelligent Chat** with streaming responses
-- Multiple conversation management with history
-- Markdown rendering support
-- RAG Debug Panel with sources, scores, and latency metrics
-
-#### RAG System
-- **Hybrid Retrieval**: Vector search + FTS5 keyword search with RRF fusion
-- Document import (.txt, .md, .json, .csv, .pdf, .docx)
-- Configurable chunk size and overlap
-- Debug panel showing topK, similarity scores, retrieval mode
-
-#### Document Analysis
-- Summary generation
-- Intent detection with confidence scores
-- Red flag identification with severity levels
-- Compliance checklist verification
-- Suggested response drafting
-
-#### Local Embedding Models
-- ONNX-based local inference
-- Support for multilingual E5 models (Small/Base/Large/Instruct)
-- **Rust HuggingFace tokenizer** for correct special token handling
-- Mean pooling + L2 normalization
-- 20x improvement in embedding discrimination (GAP: 0.7% → 14.5%)
-
-#### Security
-- AES-256-GCM encryption for data at rest
-- DPAPI key protection tied to Windows user
-- Offline mode indicator
-- Network call counter for transparency
-- Zero telemetry, zero data leakage
-
-#### UI/UX
-- Modern dark theme with accent colors
-- Multi-language support (English, Polski)
-- Status bar with offline/encryption/network indicators
-- Professional RAG debug metrics display
-
-#### Infrastructure
-- SQLite database with FTS5 full-text search
-- Channel<T>-based ingestion pipeline with backpressure
-- Resumable model downloads from HuggingFace
-- Comprehensive error handling and retry logic
-
-### Technical Stack
-- .NET 10.0
-- WPF with CommunityToolkit.Mvvm
-- Microsoft.Extensions.DependencyInjection
-- SQLite + Dapper
-- ONNX Runtime
-- Rust FFI for tokenization
-
----
-
-## Version History
-
-| Version | Date | Highlights |
-|---------|------|------------|
-| 1.0.2 | 2026-01-04 | Microsoft Store release, UI improvements, bug fixes |
-| 1.0.1 | 2026-01-03 | MSIX packaging, Store assets, privacy policy |
-| 1.0.0 | 2026-01-01 | Initial release with full RAG, encryption, local embeddings |
-
----
-
-## Upgrade Notes
-
-### Upgrading to 1.0.0
-
-This is the initial release. No upgrade steps required.
-
-### Database Migrations
-
-The application handles database migrations automatically on startup. Your data is preserved during upgrades.
-
-### Breaking Changes
-
-None in this release.
-
----
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for how to contribute to this project.
+[Original 1.x notes](https://github.com/DamianTarnowski/WPFLLM/blob/9e9f622/CHANGELOG.md)

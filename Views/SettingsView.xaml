@@ -8,21 +8,21 @@
             <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="32">
+        <ScrollViewer x:Name="PreferencesScroll" VerticalScrollBarVisibility="Auto" Padding="32">
             <StackPanel MaxWidth="700">
-            
+
                 <!-- Language Selection -->
-                <TextBlock Text="{DynamicResource Settings_Language}" 
+                <TextBlock Text="{DynamicResource Settings_Language}"
                            FontSize="24" FontWeight="Bold"
                            Foreground="{StaticResource TextBrush}"
                            Margin="0,0,0,16"/>
-                
-                <Border Background="{StaticResource SurfaceBrush}" 
-                        CornerRadius="8" 
+
+                <Border Background="{StaticResource SurfaceBrush}"
+                        CornerRadius="8"
                         Padding="16"
                         Margin="0,0,0,32">
                     <StackPanel>
-                        <TextBlock Text="🌐 Select Language / Wybierz język" 
+                        <TextBlock Text="{DynamicResource Settings_LanguageHelp}"
                                    Foreground="{StaticResource TextMutedBrush}"
                                    Margin="0,0,0,12"/>
                         <ComboBox ItemsSource="{Binding AvailableLanguages}"
@@ -35,15 +35,15 @@
                                   FontSize="14"/>
                     </StackPanel>
                 </Border>
-            
-                <TextBlock Text="{DynamicResource Settings_APIConfiguration}" 
+
+                <TextBlock Text="{DynamicResource Settings_APIConfiguration}"
                            FontSize="24" FontWeight="Bold"
                            Foreground="{StaticResource TextBrush}"
                            Margin="0,0,0,24"/>
 
                 <!-- Mode Toggle: OpenRouter vs Native -->
-                <Border Background="{StaticResource SurfaceBrush}" 
-                        CornerRadius="8" 
+                <Border Background="{StaticResource SurfaceBrush}"
+                        CornerRadius="8"
                         Padding="16"
                         Margin="0,0,0,16">
                     <Grid>
@@ -55,42 +55,42 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        
+
                         <!-- OpenRouter Option -->
                         <RadioButton IsChecked="{Binding UseOpenRouter}"
                                      GroupName="ApiMode"
                                      Margin="0,0,8,0">
                             <StackPanel>
-                                <TextBlock Text="🌐 OpenRouter" 
-                                           FontWeight="Bold" 
+                                <TextBlock Text="OpenRouter"
+                                           FontWeight="Bold"
                                            FontSize="14"
                                            Foreground="{StaticResource TextBrush}"/>
-                                <TextBlock Text="{DynamicResource Settings_OpenRouterDesc}" 
+                                <TextBlock Text="{DynamicResource Settings_OpenRouterDesc}"
                                            FontSize="11"
                                            Foreground="{StaticResource TextMutedBrush}"/>
                             </StackPanel>
                         </RadioButton>
-                        
+
                         <!-- Native API Option -->
                         <RadioButton Grid.Column="1"
                                      IsChecked="{Binding UseOpenRouter, Converter={StaticResource InverseBoolConverter}}"
                                      GroupName="ApiMode"
                                      Margin="8,0,0,0">
                             <StackPanel>
-                                <TextBlock Text="🔑 Native API" 
-                                           FontWeight="Bold" 
+                                <TextBlock Text="{DynamicResource Settings_Direct}"
+                                           FontWeight="Bold"
                                            FontSize="14"
                                            Foreground="{StaticResource TextBrush}"/>
-                                <TextBlock Text="{DynamicResource Settings_NativeDesc}" 
+                                <TextBlock Text="{DynamicResource Settings_NativeDesc}"
                                            FontSize="11"
                                            Foreground="{StaticResource TextMutedBrush}"/>
                             </StackPanel>
                         </RadioButton>
-                        
+
                         <!-- Native Provider Selection (only when Native mode) -->
                         <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,12,0,0"
                                     Visibility="{Binding UseOpenRouter, Converter={StaticResource InverseBoolToVisConverter}}">
-                            <TextBlock Text="{DynamicResource Settings_SelectProvider}" 
+                            <TextBlock Text="{DynamicResource Settings_SelectProvider}"
                                        Foreground="{StaticResource TextMutedBrush}"
                                        Margin="0,0,0,8"/>
                             <ComboBox ItemsSource="{Binding NativeProviderNames}"
@@ -103,8 +103,8 @@
                 </Border>
 
                 <!-- Provider Info Box -->
-                <Border Background="{StaticResource SurfaceLightBrush}" 
-                        CornerRadius="6" 
+                <Border Background="{StaticResource SurfaceLightBrush}"
+                        CornerRadius="6"
                         Padding="12"
                         Margin="0,0,0,16">
                     <Grid>
@@ -113,12 +113,12 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="{Binding ProviderDescription}" 
+                            <TextBlock Text="{Binding ProviderDescription}"
                                        Foreground="{StaticResource TextBrush}"
                                        TextWrapping="Wrap"/>
                         </StackPanel>
-                        <Button Grid.Column="1" 
-                                Content="🔗 Get API Key"
+                        <Button Grid.Column="1"
+                                Content="{DynamicResource Settings_KeysLink}"
                                 Style="{StaticResource SecondaryButton}"
                                 Command="{Binding OpenKeyUrlCommand}"
                                 Padding="12,6"
@@ -127,17 +127,18 @@
                 </Border>
 
                 <!-- API Key -->
-                <TextBlock Text="{DynamicResource Settings_APIKey}" 
+                <TextBlock Text="{DynamicResource Settings_APIKey}"
                            Foreground="{StaticResource TextMutedBrush}"
                            Margin="0,0,0,8"/>
-                <TextBox Text="{Binding ApiKey, UpdateSourceTrigger=PropertyChanged}"
-                         Style="{StaticResource ModernTextBox}"
-                         Margin="0,0,0,16"/>
+                <PasswordBox x:Name="ProviderKey" PasswordChanged="OnKeyEdited"
+                             AutomationProperties.Name="{DynamicResource Settings_APIKey}"
+                             FontSize="15" Background="White" Foreground="{StaticResource TextBrush}"
+                             BorderBrush="{StaticResource SurfaceLightBrush}" Padding="12,9" Margin="0,0,0,16"/>
 
                 <!-- API Endpoint (disabled for OpenRouter) -->
                 <TextBlock Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,8">
                     <Run Text="{DynamicResource Settings_Endpoint}"/>
-                    <Run Text="{DynamicResource Settings_EndpointAuto}" Foreground="{StaticResource PrimaryBrush}" 
+                    <Run Text="{DynamicResource Settings_EndpointAuto}" Foreground="{StaticResource PrimaryBrush}"
                          FontSize="10"/>
                 </TextBlock>
                 <TextBox Text="{Binding ApiEndpoint, UpdateSourceTrigger=PropertyChanged}"
@@ -146,19 +147,19 @@
                          Margin="0,0,0,16"/>
 
                 <!-- Favorite Models -->
-                <TextBlock Text="⭐ Ulubione modele" 
+                <TextBlock Text="{DynamicResource Settings_Favorites}"
                            FontSize="18" FontWeight="Bold"
                            Foreground="{StaticResource TextBrush}"
                            Margin="0,24,0,12"
                            Visibility="{Binding FavoriteModels.Count, Converter={StaticResource CountToVis}}"/>
-                
+
                 <ItemsControl ItemsSource="{Binding FavoriteModels}"
                               Margin="0,0,0,16"
                               Visibility="{Binding FavoriteModels.Count, Converter={StaticResource CountToVis}}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border Background="{StaticResource SurfaceBrush}" 
-                                    CornerRadius="6" 
+                            <Border Background="{StaticResource SurfaceBrush}"
+                                    CornerRadius="6"
                                     Padding="12,8"
                                     Margin="0,0,0,4"
                                     Cursor="Hand">
@@ -168,7 +169,7 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
-                                        <TextBlock Text="{Binding DisplayName}" 
+                                        <TextBlock Text="{Binding DisplayName}"
                                                    FontWeight="SemiBold"
                                                    Foreground="{StaticResource TextBrush}"/>
                                         <TextBlock Foreground="{StaticResource TextMutedBrush}" FontSize="11">
@@ -177,7 +178,7 @@
                                             <Run Text="{Binding PricingInfo, Mode=OneWay}"/>
                                         </TextBlock>
                                     </StackPanel>
-                                    <Button Grid.Column="1" 
+                                    <Button Grid.Column="1"
                                             Content="{DynamicResource Btn_Use}"
                                             Style="{StaticResource SecondaryButton}"
                                             Padding="12,4"
@@ -190,12 +191,12 @@
                 </ItemsControl>
 
                 <!-- Model Browser -->
-                <TextBlock Text="{DynamicResource Settings_ModelBrowser}" 
+                <TextBlock Text="{DynamicResource Settings_ModelBrowser}"
                            FontSize="24" FontWeight="Bold"
                            Foreground="{StaticResource TextBrush}"
                            Margin="0,24,0,16"/>
 
-                <TextBlock Text="{DynamicResource Settings_ModelBrowserDesc}" 
+                <TextBlock Text="{DynamicResource Settings_ModelBrowserDesc}"
                            Foreground="{StaticResource TextMutedBrush}"
                            TextWrapping="Wrap"
                            Margin="0,0,0,16"/>
@@ -216,7 +217,7 @@
                     <TextBox Grid.Column="1"
                              Text="{Binding ModelSearchText, UpdateSourceTrigger=PropertyChanged}"
                              Style="{StaticResource ModernTextBox}"/>
-                    <Button Grid.Column="2" Content="⟳ Refresh" 
+                    <Button Grid.Column="2" Content="⟳ Refresh"
                             Style="{StaticResource SecondaryButton}"
                             Command="{Binding LoadModelsCommand}"
                             IsEnabled="{Binding IsLoadingModels, Converter={StaticResource InverseBoolConverter}}"
@@ -225,8 +226,8 @@
                 </Grid>
 
                 <!-- Models List -->
-                <Border Background="{StaticResource SurfaceBrush}" 
-                        CornerRadius="6" 
+                <Border Background="{StaticResource SurfaceBrush}"
+                        CornerRadius="6"
                         Height="280"
                         Margin="0,0,0,8">
                     <ListBox ItemsSource="{Binding FilteredModels}"
@@ -243,7 +244,7 @@
                                 <Setter Property="Template">
                                     <Setter.Value>
                                         <ControlTemplate TargetType="ListBoxItem">
-                                            <Border Background="{TemplateBinding Background}" 
+                                            <Border Background="{TemplateBinding Background}"
                                                     Padding="{TemplateBinding Padding}"
                                                     BorderThickness="0,0,0,1"
                                                     BorderBrush="{StaticResource SurfaceLightBrush}">
@@ -281,9 +282,9 @@
                                             <Run Text="{Binding PricingInfo, Mode=OneWay}"/>
                                         </TextBlock>
                                     </StackPanel>
-                                    <TextBlock Grid.Column="1" 
-                                               Text="{Binding Id}" 
-                                               FontSize="10" 
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding Id}"
+                                               FontSize="10"
                                                Foreground="{StaticResource TextMutedBrush}"
                                                VerticalAlignment="Center"
                                                Opacity="0.7"/>
@@ -294,8 +295,8 @@
                 </Border>
 
                 <!-- Current Model -->
-                <Border Background="{StaticResource SurfaceBrush}" 
-                        CornerRadius="6" 
+                <Border Background="{StaticResource SurfaceBrush}"
+                        CornerRadius="6"
                         Padding="16"
                         Margin="0,0,0,16">
                     <Grid>
@@ -305,15 +306,15 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="{DynamicResource Settings_CurrentModel}" 
+                            <TextBlock Text="{DynamicResource Settings_CurrentModel}"
                                        FontSize="12"
                                        Foreground="{StaticResource TextMutedBrush}"/>
-                            <TextBlock Text="{Binding Model}" 
+                            <TextBlock Text="{Binding Model}"
                                        FontSize="16"
                                        FontWeight="Bold"
                                        Foreground="{StaticResource PrimaryBrush}"/>
                         </StackPanel>
-                        <Button Grid.Column="1" 
+                        <Button Grid.Column="1"
                                 Command="{Binding ToggleFavoriteModelCommand}"
                                 Padding="8,6"
                                 Margin="0,0,8,0"
@@ -329,7 +330,7 @@
                                 </Style>
                             </Button.Style>
                         </Button>
-                        <Button Grid.Column="2" 
+                        <Button Grid.Column="2"
                                 Content="{DynamicResource Btn_ShowDetails}"
                                 Style="{StaticResource SecondaryButton}"
                                 Command="{Binding ToggleModelDetailsCommand}"
@@ -338,14 +339,20 @@
                 </Border>
 
                 <!-- Manual Model Input -->
-                <TextBlock Text="{DynamicResource Settings_ManualModelId}" 
+                <TextBlock Text="{DynamicResource Settings_ManualModelId}"
                            Foreground="{StaticResource TextMutedBrush}"
                            Margin="0,0,0,8"/>
                 <TextBox Text="{Binding Model, UpdateSourceTrigger=PropertyChanged}"
                          Style="{StaticResource ModernTextBox}"
                          Margin="0,0,0,16"/>
 
-            <TextBlock Text="{DynamicResource Settings_GenerationSettings}" 
+                <TextBlock Text="{DynamicResource Settings_EmbeddingId}" Foreground="{StaticResource TextMutedBrush}"/>
+                <TextBox Text="{Binding EmbeddingModel, UpdateSourceTrigger=PropertyChanged}"
+                         Style="{StaticResource ModernTextBox}" Margin="0,6,0,6"/>
+                <TextBlock Text="{DynamicResource Settings_EmbeddingHelp}" TextWrapping="Wrap" FontSize="13"
+                           Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,12"/>
+
+            <TextBlock Text="{DynamicResource Settings_GenerationSettings}"
                        FontSize="24" FontWeight="Bold"
                        Foreground="{StaticResource TextBrush}"
                        Margin="0,24,0,24"/>
@@ -356,7 +363,7 @@
                 <Run Text="{Binding Temperature, StringFormat=F2}"/>
             </TextBlock>
             <Slider Value="{Binding Temperature}"
-                    Minimum="0" Maximum="2" 
+                    Minimum="0" Maximum="2"
                     TickFrequency="0.1"
                     IsSnapToTickEnabled="True"
                     Margin="0,0,0,16"/>
@@ -367,13 +374,13 @@
                 <Run Text="{Binding MaxTokens}"/>
             </TextBlock>
             <Slider Value="{Binding MaxTokens}"
-                    Minimum="256" Maximum="16384" 
+                    Minimum="256" Maximum="16384"
                     TickFrequency="256"
                     IsSnapToTickEnabled="True"
                     Margin="0,0,0,16"/>
 
             <!-- System Prompt -->
-            <TextBlock Text="{DynamicResource Settings_SystemPrompt}" 
+            <TextBlock Text="{DynamicResource Settings_SystemPrompt}"
                        Foreground="{StaticResource TextMutedBrush}"
                        Margin="0,0,0,8"/>
             <TextBox Text="{Binding SystemPrompt, UpdateSourceTrigger=PropertyChanged}"
@@ -385,9 +392,9 @@
                      Margin="0,0,0,16"/>
 
             <!-- Local LLM Section -->
-            <TextBlock Text="{DynamicResource Settings_LocalLLM}" 
-                       FontSize="18" 
-                       FontWeight="Bold" 
+            <TextBlock Text="{DynamicResource Settings_LocalLLM}"
+                       FontSize="18"
+                       FontWeight="Bold"
                        Foreground="{StaticResource TextBrush}"
                        Margin="0,0,0,16"/>
 
@@ -396,16 +403,16 @@
                       Foreground="{StaticResource TextBrush}"
                       Margin="0,0,0,12"/>
 
-            <TextBlock Text="{DynamicResource Settings_LocalLLMModel}" 
+            <TextBlock Text="{DynamicResource Settings_LocalLLMModel}"
                        Foreground="{StaticResource TextMutedBrush}"
                        Margin="0,0,0,4"/>
-            <TextBlock Text="{DynamicResource Settings_LocalLLMSpecs}" 
+            <TextBlock Text="{DynamicResource Settings_LocalLLMSpecs}"
                        Foreground="{StaticResource TextMutedBrush}"
                        FontSize="12"
                        Margin="0,0,0,12"/>
 
             <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                <TextBlock Text="{DynamicResource Settings_Status}" Foreground="{StaticResource TextMutedBrush}"/>
+                <TextBlock Text="{DynamicResource Settings_Status}" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,5,0"/>
                 <TextBlock Foreground="{StaticResource PrimaryBrush}">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
@@ -420,51 +427,67 @@
                 </TextBlock>
             </StackPanel>
 
-            <Button Content="{DynamicResource Btn_DownloadModel}"
-                    Style="{StaticResource SecondaryButton}"
-                    Command="{Binding DownloadLocalLlmModelCommand}"
-                    IsEnabled="{Binding IsDownloadingModel, Converter={StaticResource InverseBool}}"
-                    HorizontalAlignment="Left"
-                    Margin="0,0,0,8"/>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                <Button Content="{DynamicResource Btn_DownloadModel}"
+                        Style="{StaticResource SecondaryButton}"
+                        Command="{Binding DownloadLocalLlmModelCommand}"/>
+                <Button Content="{DynamicResource Common_Cancel}" Margin="8,0,0,0"
+                        Visibility="{Binding IsDownloadingModel, Converter={StaticResource BoolToVis}}"
+                        Style="{StaticResource SecondaryButton}"
+                        Command="{Binding DownloadLocalLlmModelCancelCommand}"/>
+            </StackPanel>
 
-            <TextBlock Text="{Binding DownloadProgress}" 
+            <TextBlock Text="{Binding DownloadProgress}"
                        Foreground="{StaticResource TextMutedBrush}"
                        Margin="0,0,0,24"/>
 
-            <!-- Security Section -->
-            <TextBlock Text="{DynamicResource Settings_Security}" 
-                       FontSize="24" FontWeight="Bold"
-                       Foreground="{StaticResource TextBrush}"
-                       Margin="0,24,0,16"/>
-
-            <Border Background="{StaticResource SurfaceBrush}" 
-                    CornerRadius="8" 
-                    Padding="16"
-                    Margin="0,0,0,16">
+            <TextBlock x:Name="MemoryHeading" Text="LLM Memory 2.0" FontSize="21" FontWeight="SemiBold" Margin="0,16,0,10"
+                       Foreground="{StaticResource TextBrush}"/>
+            <Border CornerRadius="10" Background="{StaticResource SurfaceBrush}" Padding="17" Margin="0,0,0,16">
                 <StackPanel>
-                    <CheckBox IsChecked="{Binding EncryptData}"
-                              Foreground="{StaticResource TextBrush}"
-                              Margin="0,0,0,12">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="🔒 " FontSize="16"/>
-                            <TextBlock Text="{DynamicResource Settings_EncryptData}"/>
-                        </StackPanel>
-                    </CheckBox>
-                    
-                    <Border Background="{StaticResource SurfaceLightBrush}" 
-                            CornerRadius="6" 
-                            Padding="12">
-                        <TextBlock Foreground="{StaticResource TextMutedBrush}" 
-                                   TextWrapping="Wrap"
-                                   FontSize="12">
-                            <Run Text="🛡️ "/>
-                            <Run Text="Data is encrypted using AES-256-GCM with keys protected by Windows DPAPI. "/>
-                            <Run Text="Your data never leaves this device and remains encrypted at rest."/>
-                        </TextBlock>
-                    </Border>
+                    <CheckBox x:Name="MemoryEnabled" IsChecked="{Binding UseMemoryServer}" Content="{DynamicResource Sources_Link}"
+                              Foreground="{StaticResource TextBrush}" Margin="0,0,0,15"/>
+                    <TextBlock Text="{DynamicResource Sources_Endpoint}" Foreground="{StaticResource TextMutedBrush}"/>
+                    <TextBox Text="{Binding MemoryEndpoint, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{DynamicResource Sources_Endpoint}"
+                             Style="{StaticResource ModernTextBox}" Margin="0,5,0,14"/>
+                    <TextBlock Text="{DynamicResource Sources_ProjectKey}" Foreground="{StaticResource TextMutedBrush}"/>
+                    <PasswordBox x:Name="MemoryCredential" PasswordChanged="OnKeyEdited"
+                                 AutomationProperties.Name="{DynamicResource Sources_ProjectKey}"
+                                 Background="White" Foreground="{StaticResource TextBrush}" Padding="12,9"
+                                 BorderBrush="{StaticResource SurfaceLightBrush}" Margin="0,5,0,13"/>
+                    <TextBlock Text="{DynamicResource Settings_MemoryHelp}" Foreground="{StaticResource TextMutedBrush}"
+                               FontSize="13" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
+            <TextBlock Text="{DynamicResource Sources_SavedKey}" Margin="0,0,0,18" Foreground="{StaticResource TextMutedBrush}"
+                       TextWrapping="Wrap" FontSize="13"/>
 
+            <Border CornerRadius="10" Background="{StaticResource SurfaceBrush}" Padding="17" Margin="0,0,0,16">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Settings_ChatBudget}" Margin="0,0,0,7"
+                               Foreground="{StaticResource TextMutedBrush}"/>
+                    <TextBlock DockPanel.Dock="Right" MinWidth="90" TextAlignment="Right" Foreground="{StaticResource PrimaryBrush}"
+                               Text="{Binding EvidenceBudget, StringFormat={}{0:N0} B}"/>
+                    <Slider Value="{Binding EvidenceBudget}" Minimum="256" Maximum="32768" TickFrequency="256" IsSnapToTickEnabled="True"
+                            AutomationProperties.Name="{DynamicResource Settings_ChatBudget}"/>
+                </DockPanel>
+            </Border>
+
+            <Border CornerRadius="10" Background="{StaticResource SurfaceBrush}" Padding="17" Margin="0,0,0,16">
+                <StackPanel>
+                    <CheckBox IsChecked="{Binding GenerateTitles}" Content="{DynamicResource Chat_GenerateTitles}"
+                              Foreground="{StaticResource TextBrush}" Margin="0,0,0,10"/>
+                    <StackPanel Orientation="Horizontal" IsEnabled="{Binding GenerateTitles}">
+                        <RadioButton GroupName="TitleMode" Content="{DynamicResource Chat_Suggest}"
+                                     IsChecked="{Binding ApplyTitlesAutomatically, Converter={StaticResource InverseBoolConverter}}"
+                                     Margin="0,0,18,0"/>
+                        <RadioButton GroupName="TitleMode" Content="{DynamicResource Chat_AutoExecute}"
+                                     IsChecked="{Binding ApplyTitlesAutomatically}"/>
+                    </StackPanel>
+                    <TextBlock Text="{DynamicResource Chat_TitleHelp}" FontSize="13" TextWrapping="Wrap" Margin="0,9,0,0"
+                               Foreground="{StaticResource TextMutedBrush}"/>
+                </StackPanel>
+            </Border>
             <!-- Save Button -->
             <Button Content="{DynamicResource Btn_SaveSettings}"
                     Style="{StaticResource PrimaryButton}"
@@ -473,7 +496,7 @@
                     Margin="0,0,0,16"/>
 
             <!-- Status Message -->
-            <TextBlock Text="{Binding StatusMessage}"
+            <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap"
                        Foreground="{StaticResource PrimaryBrush}"
                        FontWeight="SemiBold"/>
 
@@ -481,7 +504,7 @@
         </ScrollViewer>
 
         <!-- Model Details Panel -->
-        <Border Grid.Column="1" 
+        <Border Grid.Column="1"
                 Background="{StaticResource SurfaceBrush}"
                 Width="350"
                 Visibility="{Binding ShowModelDetails, Converter={StaticResource BoolToVis}}">
@@ -490,14 +513,14 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
-                
+
                 <Border Background="{StaticResource SurfaceLightBrush}" Padding="16">
                     <Grid>
-                        <TextBlock Text="Model Details" 
-                                   FontSize="16" 
+                        <TextBlock Text="Model Details"
+                                   FontSize="16"
                                    FontWeight="Bold"
                                    Foreground="{StaticResource TextBrush}"/>
-                        <Button Content="✕" 
+                        <Button Content="✕"
                                 HorizontalAlignment="Right"
                                 Style="{StaticResource SecondaryButton}"
                                 Command="{Binding ToggleModelDetailsCommand}"
@@ -505,7 +528,7 @@
                                 FontSize="14"/>
                     </Grid>
                 </Border>
-                
+
                 <ScrollViewer Grid.Row="1" Padding="16">
                     <TextBlock Text="{Binding ModelDetailsText}"
                                Foreground="{StaticResource TextBrush}"

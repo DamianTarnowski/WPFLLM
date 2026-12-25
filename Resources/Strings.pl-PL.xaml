@@ -7,8 +7,8 @@
     
     <!-- Main Navigation -->
     <system:String x:Key="Nav_Chat">Czat</system:String>
-    <system:String x:Key="Nav_KnowledgeBase">Baza Wiedzy</system:String>
-    <system:String x:Key="Nav_DocumentAnalysis">Analiza Dokumentów</system:String>
+    <system:String x:Key="Nav_KnowledgeBase">Baza wiedzy</system:String>
+    <system:String x:Key="Nav_DocumentAnalysis">Analiza tekstu</system:String>
     <system:String x:Key="Nav_Embeddings">Embeddingi</system:String>
     <system:String x:Key="Nav_Settings">Ustawienia</system:String>
     
@@ -81,8 +81,8 @@
     <system:String x:Key="Emb_Title">⚡ Embeddingi Lokalne</system:String>
     <system:String x:Key="Emb_Description">Generuj embeddingi lokalnie bez API - szybciej, taniej, prywatniej</system:String>
     <system:String x:Key="Emb_Mode">Tryb embeddingów</system:String>
-    <system:String x:Key="Emb_ModeAPI">Obecnie: API (OpenRouter/OpenAI)</system:String>
-    <system:String x:Key="Emb_ModeLocal">Obecnie: Model lokalny</system:String>
+    <system:String x:Key="Emb_ModeAPI">Usługa zewnętrzna</system:String>
+    <system:String x:Key="Emb_ModeLocal">Model lokalny</system:String>
     <system:String x:Key="Emb_API">API</system:String>
     <system:String x:Key="Emb_Local">Lokalny</system:String>
     <system:String x:Key="Emb_LoadModel">🚀 Załaduj wybrany model</system:String>
@@ -98,7 +98,7 @@
     <system:String x:Key="Emb_Delete">Usuń</system:String>
     <system:String x:Key="Emb_DeleteTooltip">Usuń model</system:String>
     <system:String x:Key="Emb_Dimensions">wymiarów</system:String>
-    <system:String x:Key="Emb_Recommended">✅ Zalecane:</system:String>
+    <system:String x:Key="Emb_Recommended">Zastosowanie</system:String>
     <system:String x:Key="Emb_Languages">🌍 Języki:</system:String>
     <system:String x:Key="Emb_Loaded">Załadowany</system:String>
     <system:String x:Key="Emb_NotLoaded">Nie załadowany</system:String>
@@ -107,19 +107,11 @@
     <system:String x:Key="Emb_TestDesc">Sprawdź jakość embeddingów na przykładowych słowach</system:String>
     <system:String x:Key="Emb_RunTest">▶️ Uruchom test</system:String>
     <system:String x:Key="Emb_Generating">⏳ Generowanie embeddingów...</system:String>
-    <system:String x:Key="Emb_Info">ℹ️ Informacje</system:String>
-    <system:String x:Key="Emb_InfoE5">• Modele E5 wymagają prefixu 'query:' lub 'passage:' - dodawany automatycznie</system:String>
-    <system:String x:Key="Emb_InfoDimensions">• Większe wymiary = lepsza jakość, ale więcej miejsca i pamięci</system:String>
-    <system:String x:Key="Emb_InfoResume">• Pobieranie można wznowić po przerwaniu</system:String>
-    <system:String x:Key="Emb_InfoPath">• Modele zapisywane w: %LocalAppData%\WPFLLM\models\</system:String>
-    <system:String x:Key="Emb_ConfirmTitle">Potwierdź zmianę trybu embeddingów</system:String>
-    <system:String x:Key="Emb_ConfirmMessage">Zmiana trybu embeddingów z {0} na {1} usunie wszystkie {2} dokumenty z bazy wiedzy.
-
-Embeddingi wygenerowane różnymi modelami są niekompatybilne.
-
-Czy chcesz kontynuować?</system:String>
-    <system:String x:Key="Emb_DeletingDocs">Usuwanie dokumentów...</system:String>
-    <system:String x:Key="Emb_DocsDeleted">{0} dokumentów usunięto. Gotowe do dodania nowych dokumentów.</system:String>
+    <system:String x:Key="Emb_Info">Pliki modeli</system:String>
+    <system:String x:Key="Emb_InfoE5">Aplikacja przygotowuje zapytania i fragmenty zgodnie z wymaganiami wybranego modelu E5.</system:String>
+    <system:String x:Key="Emb_InfoDimensions">Wektory o większej liczbie wymiarów zajmują więcej miejsca.</system:String>
+    <system:String x:Key="Emb_InfoResume">Przerwane pobieranie możesz wznowić.</system:String>
+    <system:String x:Key="Emb_InfoPath">Pliki trafiają do aktywnego profilu. W profilu demonstracyjnym są tymczasowe.</system:String>
     
     <!-- Settings -->
     <system:String x:Key="Settings_Title">Ustawienia</system:String>
@@ -135,17 +127,16 @@ Czy chcesz kontynuować?</system:String>
     <system:String x:Key="Settings_MinSimilarity">Minimalne podobieństwo</system:String>
     <system:String x:Key="Settings_RetrievalMode">Tryb wyszukiwania</system:String>
     <system:String x:Key="Settings_Security">Bezpieczeństwo</system:String>
-    <system:String x:Key="Settings_EncryptData">Szyfruj dane</system:String>
     <system:String x:Key="Settings_Save">Zapisz</system:String>
     <system:String x:Key="Settings_Reset">Resetuj</system:String>
     <system:String x:Key="Settings_Saved">Ustawienia zapisane</system:String>
     <system:String x:Key="Settings_OpenRouter">OpenRouter</system:String>
-    <system:String x:Key="Settings_OpenRouterDesc">Jeden klucz do 400+ modeli</system:String>
+    <system:String x:Key="Settings_OpenRouterDesc">Przeglądaj katalog OpenRouter</system:String>
     <system:String x:Key="Settings_Native">Natywny</system:String>
     <system:String x:Key="Settings_NativeDesc">Bezpośrednie API dostawcy</system:String>
     <system:String x:Key="Settings_SelectProvider">Wybierz dostawcę:</system:String>
     <system:String x:Key="Settings_ModelBrowser">Przeglądarka modeli</system:String>
-    <system:String x:Key="Settings_ModelBrowserDesc">Przeglądaj 400+ modeli z OpenRouter. Wybierz model, aby zobaczyć szczegóły i użyć go.</system:String>
+    <system:String x:Key="Settings_ModelBrowserDesc">Odśwież publiczny katalog lub wpisz identyfikator modelu poniżej.</system:String>
     <system:String x:Key="Settings_CurrentModel">Aktualny model</system:String>
     <system:String x:Key="Settings_ManualModelId">Lub wpisz ID modelu ręcznie:</system:String>
     <system:String x:Key="Settings_GenerationSettings">Ustawienia generowania</system:String>
@@ -154,19 +145,16 @@ Czy chcesz kontynuować?</system:String>
     <system:String x:Key="Settings_SystemPrompt">Prompt systemowy</system:String>
     <system:String x:Key="Settings_ContextChunks">Liczba kontekstowych fragmentów:</system:String>
     <system:String x:Key="Settings_SimilarityHint">💡 Próg filtruje fragmenty o niskim podobieństwie. 60% = więcej wyników (mniej precyzyjne), 95% = mniej wyników (bardzo precyzyjne). Zalecane: 70-80% dla ogólnego użycia.</system:String>
-    <system:String x:Key="Settings_LocalLLM">🤖 Lokalny model LLM</system:String>
+    <system:String x:Key="Settings_LocalLLM">Lokalny model czatu</system:String>
     <system:String x:Key="Settings_LocalLLMModel">Model: Phi-3 Mini 4K Instruct</system:String>
-    <system:String x:Key="Settings_LocalLLMSpecs">3.8B parametrów, 4-6 GB RAM, ~15-30 tok/s</system:String>
+    <system:String x:Key="Settings_LocalLLMSpecs">CPU · INT4 · 4096 tokenów · 2,73 GB do pobrania</system:String>
     <system:String x:Key="Settings_Status">Status:</system:String>
     <system:String x:Key="Settings_NotDownloaded">Nie pobrano</system:String>
-    <system:String x:Key="Settings_Ready">✓ Gotowy</system:String>
-    <system:String x:Key="Settings_EncryptionInfo">🛡️ Dane są szyfrowane przy użyciu AES-256-GCM z kluczami chronionymi przez Windows DPAPI. Twoje dane nigdy nie opuszczają tego urządzenia i pozostają zaszyfrowane.</system:String>
+    <system:String x:Key="Settings_Ready">Zainstalowany</system:String>
     
     <!-- Status Bar -->
     <system:String x:Key="Status_Offline">Tryb Offline</system:String>
     <system:String x:Key="Status_Online">Online</system:String>
-    <system:String x:Key="Status_Encrypted">Zaszyfrowane</system:String>
-    <system:String x:Key="Status_NotEncrypted">Niezaszyfrowane</system:String>
     <system:String x:Key="Status_NetworkCalls">Połączenia Sieciowe</system:String>
     <system:String x:Key="Status_Ready">Gotowe</system:String>
     <system:String x:Key="Status_Processing">Przetwarzanie...</system:String>
@@ -199,19 +187,17 @@ Czy chcesz kontynuować?</system:String>
     <system:String x:Key="Help_Title">Pomoc i informacje</system:String>
     <system:String x:Key="Help_About">O programie</system:String>
     <system:String x:Key="Help_AppName">WPFLLM - Asystent AI</system:String>
-    <system:String x:Key="Help_Version">Wersja 1.0</system:String>
+    <system:String x:Key="Help_Version">Wersja 2.0</system:String>
     <system:String x:Key="Help_Author">Autor: Damian Tarnowski</system:String>
     <system:String x:Key="Help_Contact">Kontakt: hdtdtr@gmail.com</system:String>
     <system:String x:Key="Help_ReportBug">🐛 Zgłoś błąd / Kontakt</system:String>
     <system:String x:Key="Help_ReportBug_Text">Znalazłeś błąd lub masz sugestię? Napisz do nas! Chętnie wysłuchamy Twojej opinii.</system:String>
     <system:String x:Key="Help_ReportBug_Button">Wyślij wiadomość</system:String>
     <system:String x:Key="Help_EmailCopied">Email skopiowany do schowka: hdtdtr@gmail.com</system:String>
-    <system:String x:Key="Help_Description">Potężny desktopowy asystent AI z możliwościami RAG (Retrieval-Augmented Generation), lokalnymi embeddingami i analizą dokumentów.</system:String>
+    <system:String x:Key="Help_Description">Wyszukuj i sprawdzaj fragmenty lokalnie. Dodaj czat z modelem lokalnym lub z dostawcą przez Ziarno. Aby czytać wspólne notatki, połącz projekt na serwerze LLM Memory.</system:String>
     
     <system:String x:Key="Help_GettingStarted">Jak zacząć</system:String>
-    <system:String x:Key="Help_GettingStarted_Text">1. Przejdź do Ustawień i skonfiguruj klucz API (OpenRouter lub kompatybilne API)
-2. Rozpocznij rozmowę w zakładce Chat
-3. Opcjonalnie dodaj dokumenty do Bazy Wiedzy dla odpowiedzi wzbogaconych o RAG</system:String>
+    <system:String x:Key="Help_GettingStarted_Text">Otwórz Źródła i wybierz bibliotekę przykładową. Wyszukaj „nocne wejście 22:00”, aby zobaczyć podświetlony cytat. Dodaj plik do własnej biblioteki. Czat i funkcje zdalne wymagają osobnej konfiguracji.</system:String>
     
     <system:String x:Key="Help_Features">Funkcje</system:String>
     <system:String x:Key="Help_Feature_Chat">Chat - Rozmowa z modelami AI ze streamingiem odpowiedzi</system:String>
@@ -228,11 +214,7 @@ Czy chcesz kontynuować?</system:String>
 • Flight Recorder - Panel debugowania pokazujący źródła, kandydatów i czasy</system:String>
     
     <system:String x:Key="Help_Embeddings">Lokalne Embeddingi</system:String>
-    <system:String x:Key="Help_Embeddings_Text">Pobierz modele embeddingów aby generować wektory lokalnie bez wywołań API:
-1. Przejdź do zakładki Embeddingi
-2. Pobierz model (zalecany: Multilingual E5 Large Instruct)
-3. Kliknij "Załaduj wybrany model"
-4. Włącz "Używaj lokalnych embeddingów" w Ustawieniach</system:String>
+    <system:String x:Key="Help_Embeddings_Text">W zakładce Embeddingi wybierz tryb lokalny, pobierz model i załaduj go. Wygeneruj embeddingi w bazie wiedzy. Po zmianie modelu dokumenty pozostaną na miejscu. Wygeneruj wektory ponownie.</system:String>
     
     <system:String x:Key="Help_Shortcuts">Skróty klawiszowe</system:String>
     <system:String x:Key="Help_Shortcut_Send">Enter - Wyślij wiadomość</system:String>
@@ -240,23 +222,22 @@ Czy chcesz kontynuować?</system:String>
     <system:String x:Key="Help_Shortcut_Stop">Escape - Zatrzymaj generowanie</system:String>
 
     <!-- Validation Messages -->
-    <system:String x:Key="Validation_NoApiKey">⚠️ Brak klucza API! Przejdź do Ustawień i skonfiguruj klucz API aby korzystać z chatu.</system:String>
-    <system:String x:Key="Validation_NoApiKeyAnalysis">⚠️ Brak klucza API! Przejdź do Ustawień i skonfiguruj klucz API aby analizować dokumenty.</system:String>
+    <system:String x:Key="Validation_NoApiKey">Wybierz model lokalny lub wpisz klucz dostawcy w ustawieniach.</system:String>
+    <system:String x:Key="Validation_NoApiKeyAnalysis">Wybierz model lokalny lub wpisz klucz dostawcy w ustawieniach.</system:String>
     <system:String x:Key="Validation_EmptyKnowledgeBase">📚 Baza wiedzy jest pusta!
 
 Aby korzystać z RAG (wyszukiwania w dokumentach):
 1. Kliknij 'Dodaj dokumenty' i wybierz pliki
 2. Kliknij 'Generuj embeddingi'
 3. Włącz RAG w ustawieniach chatu</system:String>
-    <system:String x:Key="Chat_Welcome">Zacznij rozmowę!</system:String>
-    <system:String x:Key="Chat_WelcomeHint">Wpisz wiadomość poniżej i naciśnij Enter.
-Upewnij się, że masz skonfigurowany klucz API w Ustawieniach.</system:String>
+    <system:String x:Key="Chat_Welcome">O co chcesz zapytać?</system:String>
+    <system:String x:Key="Chat_WelcomeHint">Wybierz model lokalny lub dostawcę w ustawieniach. W zakładce Źródła możesz sprawdzić cytat i wkleić go tutaj przed wysłaniem.</system:String>
 
     <!-- Button Labels -->
     <system:String x:Key="Btn_NewChat">+ Nowy czat</system:String>
     <system:String x:Key="Btn_DeleteSelected">Usuń zaznaczone</system:String>
-    <system:String x:Key="Btn_Export">📤 Eksportuj</system:String>
-    <system:String x:Key="Btn_Import">📥 Importuj</system:String>
+    <system:String x:Key="Btn_Export">Eksportuj</system:String>
+    <system:String x:Key="Btn_Import">Importuj</system:String>
     <system:String x:Key="Btn_Send">Wyślij</system:String>
     <system:String x:Key="Btn_Stop">Stop</system:String>
     <system:String x:Key="Btn_AddDocuments">Dodaj dokumenty</system:String>
@@ -265,7 +246,98 @@ Upewnij się, że masz skonfigurowany klucz API w Ustawieniach.</system:String>
     <system:String x:Key="Btn_Use">Użyj</system:String>
     <system:String x:Key="Btn_ShowDetails">Pokaż szczegóły</system:String>
     <system:String x:Key="Btn_SaveSettings">Zapisz ustawienia</system:String>
-    <system:String x:Key="Btn_DownloadModel">Pobierz model (~2.4 GB)</system:String>
+    <system:String x:Key="Btn_DownloadModel">Pobierz Phi-3 Mini</system:String>
+    <system:String x:Key="Download_Paused">Pobieranie przerwane. Wybierz ponownie Pobierz, aby je wznowić.</system:String>
+    <system:String x:Key="Download_Failed">Nie udało się dokończyć pobierania. Sprawdź wolne miejsce i połączenie, a potem spróbuj ponownie.</system:String>
     <system:String x:Key="Chk_UseLocalLlm">Używaj lokalnego modelu LLM (offline)</system:String>
 
+
+    <system:String x:Key="Nav_Sources">Źródła</system:String>
+    <system:String x:Key="Sources_Add">Dodaj pliki</system:String>
+    <system:String x:Key="Sources_Title">Przegląd źródeł</system:String>
+    <system:String x:Key="Sources_Banner">Znajdź oryginalny fragment</system:String>
+    <system:String x:Key="Sources_Intro">Przeszukuj dokumenty i sprawdzaj dokładne brzmienie cytatów.</system:String>
+    <system:String x:Key="Sources_Example">Przykład</system:String>
+    <system:String x:Key="Sources_Library">Moje pliki</system:String>
+    <system:String x:Key="Sources_Lookup">Szukaj</system:String>
+    <system:String x:Key="Sources_Sources">źródła</system:String>
+    <system:String x:Key="Sources_Results">Trafienia</system:String>
+    <system:String x:Key="Sources_Preview">Tekst źródłowy</system:String>
+    <system:String x:Key="Sources_Copy">Kopiuj cytat</system:String>
+    <system:String x:Key="Sources_Chat">Wstaw do czatu</system:String>
+    <system:String x:Key="Sources_Recheck">Sprawdź ponownie</system:String>
+    <system:String x:Key="Sources_Pass">Potwierdzono</system:String>
+    <system:String x:Key="Sources_Verified">Cytat nadal jest zgodny ze źródłem.</system:String>
+    <system:String x:Key="Sources_Empty">Wpisz słowa kluczowe. Pliki pozostają na komputerze.</system:String>
+    <system:String x:Key="Sources_RemoteHint">Wpisz zapytanie do swojego serwera LLM Memory.</system:String>
+    <system:String x:Key="Sources_AccessDenied">Serwer odmówił dostępu. Sprawdź klucz projektu w ustawieniach.</system:String>
+    <system:String x:Key="Sources_WrongAddress">Wyszukiwanie jest tu niedostępne. Sprawdź adres serwera LLM Memory 2.0.</system:String>
+    <system:String x:Key="Sources_RateLimit">Serwer otrzymał zbyt wiele zapytań. Spróbuj ponownie za chwilę.</system:String>
+    <system:String x:Key="Sources_Timeout">Serwer nie odpowiedział na czas. Spróbuj ponownie.</system:String>
+    <system:String x:Key="Sources_TooLong">Skróć zapytanie do 512 znaków.</system:String>
+    <system:String x:Key="Sources_TooSmall">Zwiększ limit bajtów, aby zmieścić pełny fragment.</system:String>
+    <system:String x:Key="Sources_NoMatches">Brak trafień. Spróbuj podać mniej słów.</system:String>
+    <system:String x:Key="Sources_Unavailable">Ten fragment jest już nieaktualny. Wyszukaj ponownie.</system:String>
+    <system:String x:Key="Sources_ReadError">Nie można odczytać źródła. Sprawdź plik lub połączenie z serwerem.</system:String>
+    <system:String x:Key="Sources_Copied">Skopiowano cytat.</system:String>
+    <system:String x:Key="Sources_CopyError">Schowek jest zajęty. Spróbuj ponownie.</system:String>
+    <system:String x:Key="Sources_SetupHint">Połącz projekt LLM Memory, aby przeszukać jego aktualne notatki.</system:String>
+    <system:String x:Key="Sources_Configure">Ustawienia połączenia</system:String>
+    <system:String x:Key="Sources_Indexing">Indeksowanie lokalne…</system:String>
+    <system:String x:Key="Sources_Imported">Pliki zindeksowane. Wpisz słowa kluczowe.</system:String>
+    <system:String x:Key="Sources_ImportError">Jednego z plików nie udało się odczytać. Wcześniejsze pliki są dostępne.</system:String>
+    <system:String x:Key="Sources_Budget">Limit danych</system:String>
+    <system:String x:Key="Settings_ChatBudget">Limit fragmentów z biblioteki w czacie (RAG)</system:String>
+    <system:String x:Key="Settings_MemoryHelp">Zapisz ustawienia i wróć do Źródeł. Wyszukiwanie wysyła zapytanie do tego serwera. Podgląd sprawdza cytat i pobiera treść notatki.</system:String>
+    <system:String x:Key="Sources_Temporary">Profil demo</system:String>
+    <system:String x:Key="Sources_Local">Szukaj lokalnie</system:String>
+    <system:String x:Key="Sources_Requests">Połączenia z siecią</system:String>
+    <system:String x:Key="Sources_Offline">Bez połączeń z siecią</system:String>
+    <system:String x:Key="Sources_Searching">Wyszukiwanie…</system:String>
+    <system:String x:Key="Sources_Hint">Wybierz trafienie, aby zobaczyć jego treść.</system:String>
+    <system:String x:Key="Sources_SampleHint">Fikcyjne notatki · Tylko do odczytu</system:String>
+    <system:String x:Key="Sources_SavedKey">Klucze API chroni konto Windows. Wiadomości, dokumenty i eksporty są zwykłymi danymi lokalnymi.</system:String>
+    <system:String x:Key="Sources_Link">Włącz odczyt danych z LLM Memory 2.0</system:String>
+    <system:String x:Key="Sources_Endpoint">Adres serwera (HTTPS lub localhost)</system:String>
+    <system:String x:Key="Sources_ProjectKey">Klucz projektu</system:String>
+    <system:String x:Key="Sources_NoModel">Bez modelu</system:String>
+    <system:String x:Key="Sources_BudgetTip">Limit cytatów i metadanych w bajtach UTF-8. Dla LLM Memory wyszukaj ponownie po zmianie.</system:String>
+    <system:String x:Key="Sources_Shortcut">Wyszukaj fragment</system:String>
+    <system:String x:Key="Sources_Welcome">Dodane pliki można od razu przeszukać. Wektory do wyszukiwania semantycznego wygenerujesz osobno.</system:String>
+    <system:String x:Key="Sources_OpenFolder">Biblioteka lokalna</system:String>
+    <system:String x:Key="Sources_Remote">Połączony projekt</system:String>
+    <system:String x:Key="Chat_GenerateTitles">Generuj tytuł po pierwszej odpowiedzi</system:String>
+    <system:String x:Key="Chat_Suggest">Zaproponuj tytuł</system:String>
+    <system:String x:Key="Chat_AutoExecute">Zastosuj automatycznie</system:String>
+    <system:String x:Key="Chat_TitleHelp">Pierwsze pytanie i początek odpowiedzi trafią w dodatkowym żądaniu do wybranego modelu. Historia tytułów zostaje przy rozmowie. W obu trybach można cofnąć zmianę.</system:String>
+    <system:String x:Key="Chat_ApplyTitle">Zastosuj</system:String>
+    <system:String x:Key="Chat_DismissTitle">Odrzuć</system:String>
+    <system:String x:Key="Chat_UndoTitle">Cofnij zmianę</system:String>
+    <system:String x:Key="Chat_AiTitle">Tytuł AI</system:String>
+    <system:String x:Key="Chat_TitleFailed">Nie udało się zmienić tytułu. Rozmowa została zapisana.</system:String>
+    <system:String x:Key="Chat_SaveFailed">Nie udało się zapisać ustawienia.</system:String>
+    <system:String x:Key="Chat_RequestFailed">Żądanie nie powiodło się. Sprawdź model, limit kontekstu i ustawienia dostawcy.</system:String>
+    <system:String x:Key="Chat_RagHint">Dołącz pasujące fragmenty z biblioteki.</system:String>
+    <system:String x:Key="Chat_SearchHistory">Szukaj w historii</system:String>
+    <system:String x:Key="Chat_Index">Indeksuj</system:String>
+    <system:String x:Key="Chat_IndexHint">Wygeneruj wektory historii rozmów przy użyciu wybranego lokalnego lub zdalnego modelu.</system:String>
+    <system:String x:Key="Chat_Library">Rozmowy</system:String>
+    <system:String x:Key="Chat_Prompt">Wiadomość</system:String>
+    <system:String x:Key="Chat_HistoryHint">Szukaj w zaindeksowanych wiadomościach</system:String>
+    <system:String x:Key="Chat_Empty">Tutaj pojawią się Twoje rozmowy.</system:String>
+    <system:String x:Key="Chat_ShowHistory">Pokaż lub ukryj rozmowy</system:String>
+    <system:String x:Key="Chat_RagTest">Wpisz zapytanie, aby sprawdzić fragmenty. Tryby wektorowy i hybrydowy mogą skorzystać ze skonfigurowanej usługi embeddingów.</system:String>
+    <system:String x:Key="Settings_EmbeddingId">Identyfikator modelu embeddingów</system:String>
+    <system:String x:Key="Settings_EmbeddingHelp">Dotyczy OpenRouter, OpenAI i Azure OpenAI. Pozostaw puste dla wyszukiwania tekstowego. Embeddingi lokalne mają pierwszeństwo.</system:String>
+    <system:String x:Key="Settings_KeysLink">Pobierz klucz API</system:String>
+    <system:String x:Key="Settings_Direct">Bezpośrednie API</system:String>
+    <system:String x:Key="Settings_Favorites">Ulubione modele</system:String>
+    <system:String x:Key="Settings_LanguageHelp">Język interfejsu</system:String>
+    <system:String x:Key="KB_IndexHint">Wybierz lokalny model embeddingów albo skonfiguruj dostawcę w ustawieniach.</system:String>
+    <system:String x:Key="KB_RemoteIndex">Generowanie embeddingów wyśle fragmenty dokumentów do tego dostawcy.</system:String>
+    <system:String x:Key="DA_EmptyHint">Wklej tekst po lewej. Po wybraniu analizy jego treść trafi do wybranego modelu.</system:String>
+    <system:String x:Key="DA_Copied">Skopiowano odpowiedź.</system:String>
+    <system:String x:Key="DA_FullResponse">Pełna odpowiedź</system:String>
+    <system:String x:Key="DA_Met">Spełnione</system:String>
+    <system:String x:Key="DA_Unmet">Niespełnione</system:String>
 </ResourceDictionary>

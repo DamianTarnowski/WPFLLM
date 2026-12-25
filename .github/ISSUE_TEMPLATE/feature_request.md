@@ -1,37 +1,18 @@
 ---
-name: ✨ Feature Request
-about: Suggest a new feature for WPFLLM
-title: '[FEATURE] '
+name: Feature request
+about: Describe a workflow that would be easier with a change
+title: ''
 labels: enhancement
-assignees: ''
 ---
 
-## ✨ Feature Description
+## What are you trying to do?
 
-A clear and concise description of the feature you'd like.
+Describe a task and where the current workflow gets in the way.
 
-## 🎯 Use Case
+## What should change?
 
-Why do you need this feature? What problem does it solve?
+Give a small fictional example with a clear expected result. If it involves network access, describe what should stay on the computer.
 
-## 💡 Proposed Solution
+## How could we check it?
 
-Describe how you think this feature should work.
-
-## 🔄 Alternatives Considered
-
-Have you considered any alternative solutions or workarounds?
-
-## 📸 Mockups/Examples
-
-If applicable, add mockups, diagrams, or examples from other applications.
-
-## 📋 Additional Context
-
-Add any other context about the feature request here.
-
-## ✅ Acceptance Criteria
-
-- [ ] Criterion 1
-- [ ] Criterion 2
-- [ ] Criterion 3
+Include any language, screen size, local model or server constraints that matter.

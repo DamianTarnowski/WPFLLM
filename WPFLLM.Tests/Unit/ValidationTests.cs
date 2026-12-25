@@ -70,7 +70,7 @@ public class ValidationTests
     {
         var settings = new AppSettings();
 
-        settings.Model.Should().Be("openai/gpt-4o-mini");
+        settings.Model.Should().Be("openai/gpt-6-luna");
     }
 
     #endregion

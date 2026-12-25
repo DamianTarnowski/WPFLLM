@@ -11,6 +11,15 @@ namespace WPFLLM.ViewModels;
 public partial class ChatViewModel : ObservableObject
 {
     private readonly IChatService _chatService;
+    private readonly IDatabaseService _database;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowTitle), nameof(CanApplyTitle), nameof(CanUndoTitle))]
+    private TitleChange? _titleChange;
+
+    public bool CanApplyTitle => TitleChange?.CanApply == true;
+    public bool CanUndoTitle => TitleChange?.CanUndo == true;
+    public bool ShowTitle => CanApplyTitle || CanUndoTitle;
     private readonly IRagService _ragService;
     private readonly ISettingsService _settingsService;
     private readonly IExportService _exportService;
@@ -103,13 +112,14 @@ public partial class ChatViewModel : ObservableObject
     [ObservableProperty]
     private bool _useRag;
 
-    public ChatViewModel(IChatService chatService, IRagService ragService, ISettingsService settingsService, IExportService exportService)
+    public ChatViewModel(IDatabaseService database, IChatService chatService, IRagService ragService, ISettingsService settingsService, IExportService exportService)
     {
+        _database = database;
         _chatService = chatService;
         _ragService = ragService;
         _settingsService = settingsService;
         _exportService = exportService;
-        
+
         _chatService.RagContextRetrieved += OnRagContextRetrieved;
         _settingsService.SettingsChanged += OnSettingsChanged;
         _ = InitializeAsync();
@@ -120,6 +130,7 @@ public partial class ChatViewModel : ObservableObject
         Application.Current.Dispatcher.Invoke(() =>
         {
             UseRag = settings.UseRag;
+            SelectedRetrievalMode = settings.RagRetrievalMode;
         });
     }
 
@@ -128,8 +139,12 @@ public partial class ChatViewModel : ObservableObject
         var settings = await _settingsService.GetSettingsAsync();
         if (settings.UseRag != value)
         {
-            settings.UseRag = value;
-            await _settingsService.SaveSettingsAsync(settings);
+            try { await _settingsService.SaveSettingsAsync(settings with { UseRag = value }); }
+            catch (Exception)
+            {
+                UseRag = settings.UseRag;
+                StatusText = GetLocalizedString("Chat_SaveFailed");
+            }
         }
     }
 
@@ -141,16 +156,16 @@ public partial class ChatViewModel : ObservableObject
             RagChunksFound = info.ChunksFound;
             if (info.IsEnabled)
             {
-                RagStatusText = info.ChunksFound > 0 
-                    ? $"📚 RAG: {info.ChunksFound} chunks" 
-                    : "📚 RAG: brak dopasowań";
-                
+                RagStatusText = info.ChunksFound > 0
+                    ? $"RAG · {info.ChunksFound}"
+                    : "RAG · 0";
+
                 // Populate debug panel with full trace data
                 if (info.Result != null && info.Trace != null)
                 {
                     LastRetrievalResult = info.Result;
                     LastRagTrace = info.Trace;
-                    
+
                     RetrievedChunks.Clear();
                     foreach (var chunk in info.Result.Chunks)
                     {
@@ -181,6 +196,7 @@ public partial class ChatViewModel : ObservableObject
     {
         var settings = await _settingsService.GetSettingsAsync();
         UseRag = settings.UseRag;
+        SelectedRetrievalMode = settings.RagRetrievalMode;
         await LoadConversationsAsync();
         await UpdatePendingEmbeddingsCountAsync();
     }
@@ -198,11 +214,16 @@ public partial class ChatViewModel : ObservableObject
 
     async partial void OnSelectedConversationChanged(Conversation? value)
     {
+        _streamCts?.Cancel();
+        TitleChange = null;
         Messages.Clear();
         HasMessages = false;
         if (value == null) return;
 
         var messages = await _chatService.GetMessagesAsync(value.Id);
+        var title = await _database.GetLastTitleChangeAsync(value.Id);
+        if (SelectedConversation != value) return;
+        if (title?.Current == value.Title) TitleChange = title;
         foreach (var msg in messages)
         {
             Messages.Add(new ChatMessageViewModel(msg));
@@ -221,10 +242,9 @@ public partial class ChatViewModel : ObservableObject
     [RelayCommand]
     private async Task DeleteConversationAsync()
     {
-        if (SelectedConversation == null) return;
-        
-        await _chatService.DeleteConversationAsync(SelectedConversation.Id);
-        Conversations.Remove(SelectedConversation);
+        if (SelectedConversation is not { } target || IsStreaming) return;
+        await _chatService.DeleteConversationAsync(target.Id);
+        Conversations.Remove(target);
         SelectedConversation = Conversations.FirstOrDefault();
     }
 
@@ -235,7 +255,7 @@ public partial class ChatViewModel : ObservableObject
 
         // Validate API configuration
         var settings = await _settingsService.GetSettingsAsync();
-        if (string.IsNullOrWhiteSpace(settings.ApiKey))
+        if (!settings.UseLocalLlm && string.IsNullOrWhiteSpace(settings.ApiKey))
         {
             WarningMessage = GetLocalizedString("Validation_NoApiKey");
             HasWarning = true;
@@ -250,6 +270,9 @@ public partial class ChatViewModel : ObservableObject
             await NewConversationAsync();
         }
 
+        var conversation = SelectedConversation!;
+        var firstExchange = Messages.Count == 0;
+        var originalTitle = conversation.Title;
         var userMessage = InputText.Trim();
         InputText = string.Empty;
 
@@ -257,7 +280,7 @@ public partial class ChatViewModel : ObservableObject
         {
             Role = "user",
             Content = userMessage,
-            ConversationId = SelectedConversation!.Id
+            ConversationId = conversation.Id
         });
         Messages.Add(userMsgVm);
         HasMessages = true;
@@ -266,52 +289,54 @@ public partial class ChatViewModel : ObservableObject
         {
             Role = "assistant",
             Content = string.Empty,
-            ConversationId = SelectedConversation.Id
+            ConversationId = conversation.Id
         });
         Messages.Add(assistantMsgVm);
 
         IsStreaming = true;
         StatusText = "Streaming...";
-        _streamCts = new CancellationTokenSource();
+        using var request = new CancellationTokenSource();
+        _streamCts = request;
 
         var responseBuilder = new StringBuilder();
 
         try
         {
             await foreach (var chunk in _chatService.SendMessageAsync(
-                SelectedConversation.Id, 
-                userMessage, 
-                _streamCts.Token))
+                conversation.Id,
+                userMessage,
+                request.Token))
             {
                 responseBuilder.Append(chunk);
                 assistantMsgVm.Content = responseBuilder.ToString();
             }
 
+            request.Token.ThrowIfCancellationRequested();
             var savedMessage = await _chatService.AddMessageAsync(
-                SelectedConversation.Id, 
-                "assistant", 
+                conversation.Id,
+                "assistant",
                 responseBuilder.ToString());
             assistantMsgVm.Message = savedMessage;
 
-            // Generate title after first exchange (2 messages: user + assistant)
-            if (Messages.Count == 2 && SelectedConversation.Title.StartsWith("Chat "))
-            {
-                _ = GenerateTitleAsync(userMessage, responseBuilder.ToString());
-            }
+            var stored = await _chatService.GetMessagesAsync(conversation.Id);
+            if (stored.Count >= 2 && stored[^2].Role == "user") userMsgVm.Message = stored[^2];
+            PendingEmbeddingsCount += 2;
+            if (firstExchange && settings.GenerateTitles && conversation.Title == originalTitle &&
+                ReferenceEquals(settings, await _settingsService.GetSettingsAsync()))
+                await GenerateTitleAsync(conversation, originalTitle, userMessage, savedMessage.Content, settings.TitleMode, request.Token);
         }
         catch (OperationCanceledException)
         {
             assistantMsgVm.Content += "\n[Cancelled]";
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            assistantMsgVm.Content += $"\n[Error: {ex.Message}]";
+            assistantMsgVm.Content += "\n" + GetLocalizedString("Chat_RequestFailed");
         }
         finally
         {
             IsStreaming = false;
             StatusText = "Ready";
-            _streamCts?.Dispose();
             _streamCts = null;
         }
     }
@@ -322,21 +347,58 @@ public partial class ChatViewModel : ObservableObject
         _streamCts?.Cancel();
     }
 
-    private async Task GenerateTitleAsync(string userMessage, string assistantResponse)
+    private async Task GenerateTitleAsync(Conversation conversation, string original, string question, string answer,
+        AiAutomationMode mode, CancellationToken ct)
     {
         try
         {
-            var title = await _chatService.GenerateConversationTitleAsync(userMessage, assistantResponse);
-            if (!string.IsNullOrWhiteSpace(title) && SelectedConversation != null)
-            {
-                SelectedConversation.Title = title;
-                await _chatService.UpdateConversationAsync(SelectedConversation);
-            }
+            var title = await _chatService.GenerateConversationTitleAsync(question, answer, ct);
+            ct.ThrowIfCancellationRequested();
+            if (conversation.IsEditing || conversation.Title != original) return;
+            var result = await _database.ProposeTitleAsync(conversation.Id, original, title, mode);
+            ShowTitleResult(conversation, result);
         }
-        catch
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception) { ShowTitleError(); }
+    }
+
+    private void ShowTitleError()
+    {
+        HasWarning = true;
+        WarningMessage = GetLocalizedString("Chat_TitleFailed");
+    }
+
+    private void ShowTitleResult(Conversation conversation, TitleResult result)
+    {
+        if (result is TitleChange change)
         {
-            // Silently fail - title generation is not critical
+            conversation.Title = change.Current;
+            if (SelectedConversation == conversation) TitleChange = change;
         }
+        else if (SelectedConversation == conversation)
+        {
+            TitleChange = null;
+            ShowTitleError();
+        }
+    }
+
+    [RelayCommand]
+    private Task ApplyTitleAsync() => DecideAsync(TitleChoice.Apply);
+    [RelayCommand]
+    private Task DismissTitleAsync() => DecideAsync(TitleChoice.Dismiss);
+    [RelayCommand]
+    private Task UndoTitleAsync() => DecideAsync(TitleChoice.Undo);
+
+    private async Task DecideAsync(TitleChoice choice)
+    {
+        if (SelectedConversation is not { IsEditing: false } conversation || TitleChange is not { } change ||
+            change.ConversationId != conversation.Id) return;
+        try
+        {
+            var result = await _database.DecideTitleAsync(conversation.Id, change.Id, choice);
+            ShowTitleResult(conversation, result);
+        }
+        catch (Exception) { ShowTitleError(); }
     }
 
     [RelayCommand]
@@ -344,13 +406,14 @@ public partial class ChatViewModel : ObservableObject
     {
         if (conv == null) return;
         await _chatService.UpdateConversationAsync(conv);
+        if (SelectedConversation == conv) TitleChange = await _database.GetLastTitleChangeAsync(conv.Id);
     }
 
     [RelayCommand]
     private async Task DeleteMessageAsync(ChatMessageViewModel? messageVm)
     {
-        if (messageVm?.Message.Id == 0) return;
-        
+        if (messageVm is null || messageVm.Message.Id == 0 || IsStreaming) return;
+
         await _chatService.DeleteMessageAsync(messageVm!.Message.Id);
         Messages.Remove(messageVm);
         HasMessages = Messages.Count > 0;
@@ -419,13 +482,7 @@ public partial class ChatViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(InputText))
         {
-            MessageBox.Show(
-                "Wpisz zapytanie w pole tekstowe, a następnie kliknij 'Test RAG'.\n\n" +
-                "Ta funkcja testuje wyszukiwanie w bazie wiedzy bez wysyłania do LLM.\n" +
-                "Zobaczysz jakie fragmenty dokumentów zostaną użyte jako kontekst.",
-                "Test RAG - Instrukcja",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
+            StatusText = GetLocalizedString("Chat_RagTest");
             return;
         }
 
@@ -434,15 +491,15 @@ public partial class ChatViewModel : ObservableObject
         {
             var settings = await _settingsService.GetSettingsAsync();
             var (result, trace) = await _ragService.RetrieveWithTraceAsync(
-                InputText, 
-                settings.RagTopK, 
-                settings.RagMinSimilarity, 
-                settings.RagRetrievalMode,
+                InputText,
+                settings.RagTopK,
+                settings.RagMinSimilarity,
+                SelectedRetrievalMode,
                 settings.RrfK,
                 settings.HybridBalance);
             LastRetrievalResult = result;
             LastRagTrace = trace;
-            
+
             // Update chunks (selected only)
             RetrievedChunks.Clear();
             foreach (var chunk in result.Chunks)
@@ -545,16 +602,16 @@ public partial class ChatViewModel : ObservableObject
             try
             {
                 var (conversation, messages) = await _exportService.ImportFromJsonAsync(dialog.FileName);
-                
+
                 // Create new conversation in database
                 var newConv = await _chatService.CreateConversationAsync(conversation.Title + " (imported)");
-                
+
                 // Add messages
                 foreach (var msg in messages)
                 {
                     await _chatService.AddMessageAsync(newConv.Id, msg.Role, msg.Content);
                 }
-                
+
                 await LoadConversationsAsync();
                 SelectedConversation = Conversations.FirstOrDefault(c => c.Id == newConv.Id);
                 StatusText = $"Imported: {newConv.Title}";
@@ -589,10 +646,10 @@ public partial class ChatMessageViewModel : ObservableObject
 public partial class SearchResultViewModel : ObservableObject
 {
     public MessageSearchResult Result { get; }
-    
+
     public string ConversationTitle => Result.Conversation.Title;
-    public string MessageContent => Result.Message.Content.Length > 200 
-        ? Result.Message.Content[..200] + "..." 
+    public string MessageContent => Result.Message.Content.Length > 200
+        ? Result.Message.Content[..200] + "..."
         : Result.Message.Content;
     public string Role => Result.Message.Role;
     public bool IsUser => Role == "user";
@@ -609,17 +666,17 @@ public partial class SearchResultViewModel : ObservableObject
 public partial class RetrievedChunkViewModel : ObservableObject
 {
     public RetrievedChunk Chunk { get; }
-    
+
     public string DocumentName => Chunk.DocumentName;
-    public string Content => Chunk.Content.Length > 300 
-        ? Chunk.Content[..300] + "..." 
+    public string Content => Chunk.Content.Length > 300
+        ? Chunk.Content[..300] + "..."
         : Chunk.Content;
     public string FullContent => Chunk.Content;
     public int ChunkIndex => Chunk.ChunkIndex;
     public double VectorScore => Chunk.VectorScore;
     public double KeywordScore => Chunk.KeywordScore;
     public double FusedScore => Chunk.FusedScore;
-    
+
     public string VectorScoreText => VectorScore > 0 ? $"{VectorScore:P1}" : "-";
     public string KeywordScoreText => KeywordScore > 0 ? $"{KeywordScore:F2}" : "-";
     public string FusedScoreText => $"{FusedScore:F4}";
@@ -636,7 +693,7 @@ public partial class RetrievedChunkViewModel : ObservableObject
 public partial class RagCandidateViewModel : ObservableObject
 {
     public RagChunkCandidate Candidate { get; }
-    
+
     public int Rank => Candidate.Rank;
     public string SourceName => Candidate.SourceName ?? "Unknown";
     public int? ChunkIndex => Candidate.ChunkIndex;
@@ -646,13 +703,13 @@ public partial class RagCandidateViewModel : ObservableObject
     public int TokenCount => Candidate.TokenCount;
     public bool Included => Candidate.Included;
     public string Preview => Candidate.Preview;
-    
+
     public string VectorScoreText => VectorScore > 0 ? $"{VectorScore:P1}" : "-";
     public string KeywordScoreText => KeywordScore > 0 ? $"{KeywordScore:F2}" : "-";
     public string FinalScoreText => $"{FinalScore:F4}";
     public string TokensText => $"{TokenCount} tok";
     public string IncludedIcon => Included ? "✓" : "";
-    
+
     // Row styling
     public string RowBackground => Included ? "#1A3B82F6" : "Transparent";
 
@@ -668,11 +725,11 @@ public partial class RagCandidateViewModel : ObservableObject
 public partial class RagTimingViewModel : ObservableObject
 {
     public RagTiming Timing { get; }
-    
+
     public string Name => Timing.Name;
     public long ElapsedMs => Timing.ElapsedMs;
     public string ElapsedText => $"{ElapsedMs}ms";
-    
+
     // Bar width for visual representation (max 200px for 1000ms)
     public double BarWidth => Math.Min(200, ElapsedMs * 0.2);
 

@@ -12,7 +12,6 @@ public partial class EmbeddingsViewModel : ObservableObject
     private readonly ISettingsService _settingsService;
     private readonly IModelDownloadService _downloadService;
     private readonly ILocalEmbeddingService _localEmbeddingService;
-    private readonly IRagService _ragService;
     private CancellationTokenSource? _downloadCts;
     private bool _isInitializing = true;
 
@@ -49,13 +48,11 @@ public partial class EmbeddingsViewModel : ObservableObject
     public EmbeddingsViewModel(
         ISettingsService settingsService,
         IModelDownloadService downloadService,
-        ILocalEmbeddingService localEmbeddingService,
-        IRagService ragService)
+        ILocalEmbeddingService localEmbeddingService)
     {
         _settingsService = settingsService;
         _downloadService = downloadService;
         _localEmbeddingService = localEmbeddingService;
-        _ragService = ragService;
         _ = InitializeAsync();
     }
 
@@ -107,111 +104,55 @@ public partial class EmbeddingsViewModel : ObservableObject
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"[EmbeddingsVM] ERROR: {ex}");
-            StatusMessage = $"Błąd inicjalizacji: {ex.Message}";
+            StatusMessage = Text("Could not read the model catalog.", "Nie udało się odczytać katalogu modeli.");
         }
     }
 
-    private async Task UpdateCurrentModelStatusAsync()
+    private bool Polish => Application.Current.TryFindResource("Sources_Title") as string == "Przegląd źródeł";
+    private string Text(string en, string pl) => Polish ? pl : en;
+
+    private Task UpdateCurrentModelStatusAsync()
     {
-        if (await _localEmbeddingService.IsAvailableAsync())
-        {
-            var dims = _localEmbeddingService.GetDimensions();
-            CurrentModelStatus = $"Załadowany ({dims} wymiarów)";
-        }
-        else if (UseLocalEmbeddings && SelectedModel != null)
-        {
-            if (SelectedModel.Status == ModelDownloadStatus.Downloaded)
-                CurrentModelStatus = "Gotowy do załadowania";
-            else
-                CurrentModelStatus = "Model nie pobrany";
-        }
-        else
-        {
-            CurrentModelStatus = "Używam API";
-        }
+        CurrentModelStatus = !UseLocalEmbeddings ? Text("Provider settings", "Ustawienia dostawcy") :
+            SelectedModel is { } selected && selected.Id == _localEmbeddingService.LoadedModel
+                ? Text($"Loaded · {selected.Dimensions} dimensions", $"Załadowany · {selected.Dimensions} wymiarów")
+                : SelectedModel?.Status == ModelDownloadStatus.Downloaded
+                    ? Text("Ready to load", "Gotowy do załadowania")
+                    : Text("Download a model first", "Najpierw pobierz model");
+        return Task.CompletedTask;
     }
 
-    partial void OnUseLocalEmbeddingsChanged(bool oldValue, bool newValue)
+    partial void OnUseLocalEmbeddingsChanged(bool value)
     {
-        if (_isInitializing) return;
-        
-        _ = HandleEmbeddingModeChangeAsync(oldValue, newValue);
-    }
-
-    private async Task HandleEmbeddingModeChangeAsync(bool oldValue, bool newValue)
-    {
-        var documents = await _ragService.GetDocumentsAsync();
-        
-        if (documents.Count > 0)
-        {
-            var modeFrom = oldValue 
-                ? Application.Current.TryFindResource("Emb_Local") as string ?? "Local"
-                : "API";
-            var modeTo = newValue 
-                ? Application.Current.TryFindResource("Emb_Local") as string ?? "Local" 
-                : "API";
-            
-            var title = Application.Current.TryFindResource("Emb_ConfirmTitle") as string ?? "Confirm embedding mode change";
-            var message = string.Format(
-                Application.Current.TryFindResource("Emb_ConfirmMessage") as string 
-                    ?? "Changing embedding mode from {0} to {1} will delete all {2} documents from the knowledge base.\n\nEmbeddings generated with different models are incompatible.\n\nDo you want to continue?",
-                modeFrom, modeTo, documents.Count);
-            
-            var result = MessageBox.Show(
-                message,
-                title,
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning);
-            
-            if (result == MessageBoxResult.Yes)
-            {
-                StatusMessage = Application.Current.TryFindResource("Emb_DeletingDocs") as string ?? "Deleting documents...";
-                
-                foreach (var doc in documents)
-                {
-                    await _ragService.DeleteDocumentAsync(doc.Id);
-                }
-                
-                StatusMessage = string.Format(
-                    Application.Current.TryFindResource("Emb_DocsDeleted") as string ?? "{0} documents deleted. Ready to add new documents.",
-                    documents.Count);
-                
-                await SaveSettingsAsync();
-                await UpdateCurrentModelStatusAsync();
-            }
-            else
-            {
-                _isInitializing = true;
-                UseLocalEmbeddings = oldValue;
-                _isInitializing = false;
-            }
-        }
-        else
-        {
-            await SaveSettingsAsync();
-            await UpdateCurrentModelStatusAsync();
-        }
+        if (!_isInitializing) _ = SaveSettingsAsync();
     }
 
     partial void OnSelectedModelChanged(EmbeddingModelViewModel? value)
     {
-        if (value != null)
-        {
-            foreach (var m in AvailableModels)
-                m.IsSelected = m.Id == value.Id;
-            
-            _ = SaveSettingsAsync();
-            _ = UpdateCurrentModelStatusAsync();
-        }
+        if (value is null) return;
+        foreach (var m in AvailableModels) m.IsSelected = m.Id == value.Id;
+        if (!_isInitializing) _ = SaveSettingsAsync();
     }
 
     private async Task SaveSettingsAsync()
     {
-        var settings = await _settingsService.GetSettingsAsync();
-        settings.UseLocalEmbeddings = UseLocalEmbeddings;
-        if (SelectedModel != null)
-            settings.LocalEmbeddingModel = SelectedModel.Id;
-        await _settingsService.SaveSettingsAsync(settings);
+        try
+        {
+            var current = await _settingsService.GetSettingsAsync();
+            var settings = current with
+            {
+                UseLocalEmbeddings = UseLocalEmbeddings,
+                LocalEmbeddingModel = SelectedModel?.Id ?? current.LocalEmbeddingModel,
+            };
+            await _settingsService.SaveSettingsAsync(settings);
+            await UpdateCurrentModelStatusAsync();
+            StatusMessage = Text("Library retained. Generate embeddings to index it for this model.",
+                "Dokumenty są zachowane. Wygeneruj embeddingi dla wybranego modelu.");
+        }
+        catch (Exception)
+        {
+            StatusMessage = Text("Could not save this model selection.", "Nie udało się zapisać wyboru modelu.");
+        }
     }
 
     [RelayCommand]
@@ -223,7 +164,7 @@ public partial class EmbeddingsViewModel : ObservableObject
         DownloadProgress = 0;
         DownloadedBytes = 0;
         TotalBytes = model.SizeBytes;
-        DownloadStatus = "Rozpoczynanie pobierania...";
+        DownloadStatus = Resource("Emb_Downloading");
         model.Status = ModelDownloadStatus.Downloading;
 
         _downloadCts = new CancellationTokenSource();
@@ -238,12 +179,12 @@ public partial class EmbeddingsViewModel : ObservableObject
             if (p.IsComplete)
             {
                 model.Status = ModelDownloadStatus.Downloaded;
-                StatusMessage = "Model pobrany pomyślnie!";
+                StatusMessage = Resource("Settings_Ready");
             }
             else if (p.Error != null)
             {
                 model.Status = ModelDownloadStatus.Error;
-                StatusMessage = $"Błąd: {p.Error}";
+                StatusMessage = Resource("Download_Failed");
             }
         });
 
@@ -254,13 +195,13 @@ public partial class EmbeddingsViewModel : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            model.Status = ModelDownloadStatus.PartiallyDownloaded;
-            StatusMessage = "Pobieranie anulowane - można wznowić";
+            await RefreshModelStatusAsync(model);
+            StatusMessage = Resource("Download_Paused");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             model.Status = ModelDownloadStatus.Error;
-            StatusMessage = $"Błąd: {ex.Message}";
+            StatusMessage = Resource("Download_Failed");
         }
         finally
         {
@@ -275,7 +216,7 @@ public partial class EmbeddingsViewModel : ObservableObject
     private Task CancelDownloadAsync()
     {
         _downloadCts?.Cancel();
-        DownloadStatus = "Anulowanie...";
+        DownloadStatus = Text("Stopping…", "Zatrzymywanie…");
         return Task.CompletedTask;
     }
 
@@ -286,15 +227,16 @@ public partial class EmbeddingsViewModel : ObservableObject
 
         try
         {
+            await _localEmbeddingService.UnloadAsync(model.Id);
             await _downloadService.DeleteModelAsync(model.Id);
             model.Status = ModelDownloadStatus.NotDownloaded;
             model.DownloadedBytes = 0;
-            StatusMessage = "Model usunięty";
+            StatusMessage = Text("Model removed.", "Model usunięty.");
             await UpdateCurrentModelStatusAsync();
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            StatusMessage = $"Błąd usuwania: {ex.Message}";
+            StatusMessage = Text("Could not remove the model.", "Nie udało się usunąć modelu.");
         }
     }
 
@@ -303,20 +245,21 @@ public partial class EmbeddingsViewModel : ObservableObject
     {
         if (SelectedModel == null || SelectedModel.Status != ModelDownloadStatus.Downloaded)
         {
-            StatusMessage = "Najpierw pobierz wybrany model";
+            StatusMessage = Text("Download the selected model first.", "Najpierw pobierz wybrany model.");
             return;
         }
 
-        StatusMessage = "Ładowanie modelu...";
+        StatusMessage = Text("Loading the model…", "Ładowanie modelu…");
         try
         {
             await _localEmbeddingService.InitializeAsync(SelectedModel.Id);
-            StatusMessage = "Model załadowany!";
+            StatusMessage = Text("Model loaded.", "Model załadowany.");
             await UpdateCurrentModelStatusAsync();
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            StatusMessage = $"Błąd ładowania: {ex.Message}";
+            StatusMessage = Text("Could not load the model. Download it again to verify all files.",
+                "Nie udało się załadować modelu. Ponowne pobranie sprawdzi wszystkie pliki.");
         }
     }
 
@@ -354,14 +297,15 @@ public partial class EmbeddingsViewModel : ObservableObject
     {
         System.Diagnostics.Debug.WriteLine("[EmbeddingsVM] RunEmbeddingTestAsync called");
         
+        var selected = SelectedModel?.Id;
         var isAvailable = await _localEmbeddingService.IsAvailableAsync();
         System.Diagnostics.Debug.WriteLine($"[EmbeddingsVM] Model available: {isAvailable}");
         
-        if (!isAvailable)
+        if (!isAvailable || selected is null || selected != _localEmbeddingService.LoadedModel)
         {
-            StatusMessage = "⚠️ Najpierw załaduj model! Kliknij 'Załaduj wybrany model' powyżej.";
+            StatusMessage = Text("Load the selected model first.", "Najpierw załaduj wybrany model.");
             HasTestResults = true;
-            TestResults = "❌ Model nie jest załadowany.\n\nAby uruchomić test:\n1. Pobierz model (jeśli nie pobrany)\n2. Kliknij 'Załaduj wybrany model'\n3. Uruchom test ponownie";
+            TestResults = StatusMessage;
             return;
         }
 
@@ -372,9 +316,8 @@ public partial class EmbeddingsViewModel : ObservableObject
 
         try
         {
-            sb.AppendLine("═══════════════════════════════════════════════════════════");
-            sb.AppendLine("       TEST EMBEDDINGÓW - Podobieństwo słów polskich");
-            sb.AppendLine("═══════════════════════════════════════════════════════════\n");
+            sb.AppendLine(selected);
+            sb.AppendLine(Text("Similarity of Polish words", "Podobieństwo polskich słów"));
 
             var testGroups = new (string Name, string[] Words)[]
             {
@@ -388,14 +331,14 @@ public partial class EmbeddingsViewModel : ObservableObject
             var embeddings = new Dictionary<string, float[]>();
 
             // Generate embeddings
-            StatusMessage = "Generowanie embeddingów...";
+            StatusMessage = Resource("Emb_Generating");
             foreach (var (_, words) in testGroups)
             {
                 foreach (var word in words)
                 {
                     if (!embeddings.ContainsKey(word))
                     {
-                        embeddings[word] = await _localEmbeddingService.GetEmbeddingAsync(word);
+                        embeddings[word] = await _localEmbeddingService.EmbedWithAsync(selected, word, true, default);
                     }
                 }
             }
@@ -404,7 +347,7 @@ public partial class EmbeddingsViewModel : ObservableObject
             foreach (var (name, words) in testGroups)
             {
                 sb.AppendLine($"\n{name}:");
-                sb.AppendLine($"  Bazowe słowo: \"{words[0]}\"\n");
+                sb.AppendLine($"  {words[0]}\n");
 
                 var baseEmb = embeddings[words[0]];
                 var similarities = new List<(string word, double sim)>();
@@ -417,16 +360,16 @@ public partial class EmbeddingsViewModel : ObservableObject
 
                 foreach (var (word, sim) in similarities.OrderByDescending(x => x.sim))
                 {
-                    var bar = new string('█', (int)(sim * 15));
-                    var empty = new string('░', 15 - (int)(sim * 15));
+                    var width = Math.Clamp((int)(sim * 15), 0, 15);
+                    var bar = new string('█', width);
+                    var empty = new string('░', 15 - width);
                     sb.AppendLine($"  {word,-14} [{bar}{empty}] {sim:P1}");
                 }
             }
 
             // Cross-category matrix
-            sb.AppendLine("\n═══════════════════════════════════════════════════════════");
-            sb.AppendLine("         PORÓWNANIE MIĘDZY KATEGORIAMI");
-            sb.AppendLine("═══════════════════════════════════════════════════════════\n");
+            sb.AppendLine();
+            sb.AppendLine(Text("Across categories", "Porównanie między kategoriami"));
 
             var crossWords = new[] { "dom", "samochód", "jabłko", "ojciec", "komputer" };
             sb.Append("              ");
@@ -449,18 +392,15 @@ public partial class EmbeddingsViewModel : ObservableObject
                 sb.AppendLine();
             }
 
-            sb.AppendLine("\n═══════════════════════════════════════════════════════════");
-            sb.AppendLine("✅ Test zakończony pomyślnie!");
-
             TestResults = sb.ToString();
             HasTestResults = true;
-            StatusMessage = "Test embeddingów zakończony!";
+            StatusMessage = Text("Comparison complete.", "Porównanie zakończone.");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            TestResults = $"❌ Błąd testu: {ex.Message}";
+            TestResults = Text("Could not compare the words.", "Nie udało się porównać słów.");
             HasTestResults = true;
-            StatusMessage = $"Błąd testu: {ex.Message}";
+            StatusMessage = TestResults;
         }
         finally
         {
@@ -477,8 +417,10 @@ public partial class EmbeddingsViewModel : ObservableObject
             magA += a[i] * a[i];
             magB += b[i] * b[i];
         }
-        return dot / (Math.Sqrt(magA) * Math.Sqrt(magB));
+        return magA == 0 || magB == 0 ? 0 : dot / (Math.Sqrt(magA) * Math.Sqrt(magB));
     }
+
+    private static string Resource(string key) => Application.Current.TryFindResource(key) as string ?? key;
 }
 
 public partial class EmbeddingModelViewModel : ObservableObject
@@ -501,10 +443,10 @@ public partial class EmbeddingModelViewModel : ObservableObject
     [ObservableProperty]
     private string _languages = string.Empty;
 
-    [ObservableProperty]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(StatusText))]
     private ModelDownloadStatus _status;
 
-    [ObservableProperty]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(StatusText), nameof(DownloadedText), nameof(DownloadPercent))]
     private long _downloadedBytes;
 
     [ObservableProperty]
@@ -530,13 +472,15 @@ public partial class EmbeddingModelViewModel : ObservableObject
 
     public string StatusText => Status switch
     {
-        ModelDownloadStatus.NotDownloaded => "Nie pobrany",
-        ModelDownloadStatus.Downloading => "Pobieranie...",
-        ModelDownloadStatus.PartiallyDownloaded => $"Częściowo ({DownloadPercent:F0}%)",
-        ModelDownloadStatus.Downloaded => "✓ Pobrany",
-        ModelDownloadStatus.Error => "Błąd",
-        _ => "Nieznany"
+        ModelDownloadStatus.NotDownloaded => Label("Settings_NotDownloaded"),
+        ModelDownloadStatus.Downloading => Label("Emb_Downloading"),
+        ModelDownloadStatus.PartiallyDownloaded => $"{DownloadPercent:F0}%",
+        ModelDownloadStatus.Downloaded => Label("Settings_Ready"),
+        ModelDownloadStatus.Error => Label("Common_Error"),
+        _ => ""
     };
+
+    private static string Label(string key) => Application.Current.TryFindResource(key) as string ?? key;
 
     private static string FormatSize(long bytes)
     {

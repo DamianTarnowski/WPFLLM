@@ -7,8 +7,8 @@
     
     <!-- Main Navigation -->
     <system:String x:Key="Nav_Chat">Chat</system:String>
-    <system:String x:Key="Nav_KnowledgeBase">Knowledge Base</system:String>
-    <system:String x:Key="Nav_DocumentAnalysis">Document Analysis</system:String>
+    <system:String x:Key="Nav_KnowledgeBase">Knowledge base</system:String>
+    <system:String x:Key="Nav_DocumentAnalysis">Document analysis</system:String>
     <system:String x:Key="Nav_Embeddings">Embeddings</system:String>
     <system:String x:Key="Nav_Settings">Settings</system:String>
     
@@ -81,8 +81,8 @@
     <system:String x:Key="Emb_Title">⚡ Local Embeddings</system:String>
     <system:String x:Key="Emb_Description">Generate embeddings locally without API - faster, cheaper, more private</system:String>
     <system:String x:Key="Emb_Mode">Embedding Mode</system:String>
-    <system:String x:Key="Emb_ModeAPI">Currently: API (OpenRouter/OpenAI)</system:String>
-    <system:String x:Key="Emb_ModeLocal">Currently: Local model</system:String>
+    <system:String x:Key="Emb_ModeAPI">External service</system:String>
+    <system:String x:Key="Emb_ModeLocal">Local model</system:String>
     <system:String x:Key="Emb_API">API</system:String>
     <system:String x:Key="Emb_Local">Local</system:String>
     <system:String x:Key="Emb_LoadModel">🚀 Load selected model</system:String>
@@ -98,7 +98,7 @@
     <system:String x:Key="Emb_Delete">Delete</system:String>
     <system:String x:Key="Emb_DeleteTooltip">Delete model</system:String>
     <system:String x:Key="Emb_Dimensions">dimensions</system:String>
-    <system:String x:Key="Emb_Recommended">✅ Recommended:</system:String>
+    <system:String x:Key="Emb_Recommended">Recommended for</system:String>
     <system:String x:Key="Emb_Languages">🌍 Languages:</system:String>
     <system:String x:Key="Emb_Loaded">Loaded</system:String>
     <system:String x:Key="Emb_NotLoaded">Not Loaded</system:String>
@@ -107,19 +107,11 @@
     <system:String x:Key="Emb_TestDesc">Check embedding quality on sample words</system:String>
     <system:String x:Key="Emb_RunTest">▶️ Run test</system:String>
     <system:String x:Key="Emb_Generating">⏳ Generating embeddings...</system:String>
-    <system:String x:Key="Emb_Info">ℹ️ Information</system:String>
-    <system:String x:Key="Emb_InfoE5">• E5 models require 'query:' or 'passage:' prefix - added automatically</system:String>
-    <system:String x:Key="Emb_InfoDimensions">• More dimensions = better quality, but more storage and memory</system:String>
-    <system:String x:Key="Emb_InfoResume">• Downloads can be resumed after interruption</system:String>
-    <system:String x:Key="Emb_InfoPath">• Models saved in: %LocalAppData%\WPFLLM\models\</system:String>
-    <system:String x:Key="Emb_ConfirmTitle">Confirm embedding mode change</system:String>
-    <system:String x:Key="Emb_ConfirmMessage">Changing embedding mode from {0} to {1} will delete all {2} documents from the knowledge base.
-
-Embeddings generated with different models are incompatible.
-
-Do you want to continue?</system:String>
-    <system:String x:Key="Emb_DeletingDocs">Deleting documents...</system:String>
-    <system:String x:Key="Emb_DocsDeleted">{0} documents deleted. Ready to add new documents.</system:String>
+    <system:String x:Key="Emb_Info">Model files</system:String>
+    <system:String x:Key="Emb_InfoE5">The app formats queries and passages for the selected E5 model.</system:String>
+    <system:String x:Key="Emb_InfoDimensions">Vectors with more dimensions need more space.</system:String>
+    <system:String x:Key="Emb_InfoResume">You can resume an interrupted download.</system:String>
+    <system:String x:Key="Emb_InfoPath">Files are stored in the active profile. Demo downloads are temporary.</system:String>
     
     <!-- Settings -->
     <system:String x:Key="Settings_Title">Settings</system:String>
@@ -135,17 +127,16 @@ Do you want to continue?</system:String>
     <system:String x:Key="Settings_MinSimilarity">Minimum Similarity</system:String>
     <system:String x:Key="Settings_RetrievalMode">Retrieval Mode</system:String>
     <system:String x:Key="Settings_Security">Security</system:String>
-    <system:String x:Key="Settings_EncryptData">Encrypt Data</system:String>
     <system:String x:Key="Settings_Save">Save</system:String>
     <system:String x:Key="Settings_Reset">Reset</system:String>
     <system:String x:Key="Settings_Saved">Settings saved</system:String>
     <system:String x:Key="Settings_OpenRouter">OpenRouter</system:String>
-    <system:String x:Key="Settings_OpenRouterDesc">One key for 400+ models</system:String>
+    <system:String x:Key="Settings_OpenRouterDesc">Browse the OpenRouter catalog</system:String>
     <system:String x:Key="Settings_Native">Native</system:String>
     <system:String x:Key="Settings_NativeDesc">Direct provider API</system:String>
     <system:String x:Key="Settings_SelectProvider">Select provider:</system:String>
     <system:String x:Key="Settings_ModelBrowser">Model Browser</system:String>
-    <system:String x:Key="Settings_ModelBrowserDesc">Browse 400+ models from OpenRouter. Select a model to see details and use it.</system:String>
+    <system:String x:Key="Settings_ModelBrowserDesc">Refresh to load the public catalog, or enter a model ID below.</system:String>
     <system:String x:Key="Settings_CurrentModel">Current Model</system:String>
     <system:String x:Key="Settings_ManualModelId">Or enter model ID manually:</system:String>
     <system:String x:Key="Settings_GenerationSettings">Generation Settings</system:String>
@@ -154,19 +145,16 @@ Do you want to continue?</system:String>
     <system:String x:Key="Settings_SystemPrompt">System Prompt</system:String>
     <system:String x:Key="Settings_ContextChunks">Number of context chunks:</system:String>
     <system:String x:Key="Settings_SimilarityHint">💡 Threshold filters chunks with low similarity. 60% = more results (less precise), 95% = fewer results (very precise). Recommended: 70-80% for general use.</system:String>
-    <system:String x:Key="Settings_LocalLLM">🤖 Local LLM Model</system:String>
+    <system:String x:Key="Settings_LocalLLM">Local chat model</system:String>
     <system:String x:Key="Settings_LocalLLMModel">Model: Phi-3 Mini 4K Instruct</system:String>
-    <system:String x:Key="Settings_LocalLLMSpecs">3.8B parameters, 4-6 GB RAM, ~15-30 tok/s</system:String>
+    <system:String x:Key="Settings_LocalLLMSpecs">CPU · INT4 · 4,096 tokens · 2.73 GB download</system:String>
     <system:String x:Key="Settings_Status">Status:</system:String>
     <system:String x:Key="Settings_NotDownloaded">Not downloaded</system:String>
-    <system:String x:Key="Settings_Ready">✓ Ready</system:String>
-    <system:String x:Key="Settings_EncryptionInfo">🛡️ Data is encrypted using AES-256-GCM with keys protected by Windows DPAPI. Your data never leaves this device and remains encrypted at rest.</system:String>
+    <system:String x:Key="Settings_Ready">Installed</system:String>
     
     <!-- Status Bar -->
     <system:String x:Key="Status_Offline">Offline Mode</system:String>
     <system:String x:Key="Status_Online">Online</system:String>
-    <system:String x:Key="Status_Encrypted">Encrypted</system:String>
-    <system:String x:Key="Status_NotEncrypted">Not Encrypted</system:String>
     <system:String x:Key="Status_NetworkCalls">Network Calls</system:String>
     <system:String x:Key="Status_Ready">Ready</system:String>
     <system:String x:Key="Status_Processing">Processing...</system:String>
@@ -199,19 +187,17 @@ Do you want to continue?</system:String>
     <system:String x:Key="Help_Title">Help &amp; About</system:String>
     <system:String x:Key="Help_About">About</system:String>
     <system:String x:Key="Help_AppName">WPFLLM - AI Assistant</system:String>
-    <system:String x:Key="Help_Version">Version 1.0</system:String>
+    <system:String x:Key="Help_Version">Version 2.0</system:String>
     <system:String x:Key="Help_Author">Created by Damian Tarnowski</system:String>
     <system:String x:Key="Help_Contact">Contact: hdtdtr@gmail.com</system:String>
     <system:String x:Key="Help_ReportBug">🐛 Report Bug / Contact</system:String>
     <system:String x:Key="Help_ReportBug_Text">Found a bug or have a suggestion? Let us know! We'd love to hear your feedback.</system:String>
     <system:String x:Key="Help_ReportBug_Button">Send message</system:String>
     <system:String x:Key="Help_EmailCopied">Email copied to clipboard: hdtdtr@gmail.com</system:String>
-    <system:String x:Key="Help_Description">A powerful desktop AI assistant with RAG (Retrieval-Augmented Generation) capabilities, local embeddings, and document analysis.</system:String>
+    <system:String x:Key="Help_Description">Search and verify passages locally. Add chat with a local model or a provider through Ziarno. Connect a project on an LLM Memory server when you need shared notes.</system:String>
     
     <system:String x:Key="Help_GettingStarted">Getting Started</system:String>
-    <system:String x:Key="Help_GettingStarted_Text">1. Go to Settings and configure your API key (OpenRouter or compatible API)
-2. Start chatting in the Chat tab
-3. Optionally, add documents to the Knowledge Base for RAG-enhanced responses</system:String>
+    <system:String x:Key="Help_GettingStarted_Text">Open Sources and select Example library. Try “night arrivals 22:00” to see the exact words in the original passage. Add a file to search your own library. Only chat and remote features require more setup.</system:String>
     
     <system:String x:Key="Help_Features">Features</system:String>
     <system:String x:Key="Help_Feature_Chat">Chat - Conversation with AI models with streaming responses</system:String>
@@ -228,11 +214,7 @@ Do you want to continue?</system:String>
 • Flight Recorder - Debug panel showing sources, candidates, and timing</system:String>
     
     <system:String x:Key="Help_Embeddings">Local Embeddings</system:String>
-    <system:String x:Key="Help_Embeddings_Text">Download embedding models to generate vectors locally without API calls:
-1. Go to Embeddings tab
-2. Download a model (recommended: Multilingual E5 Large Instruct)
-3. Click "Load selected model"
-4. Enable "Use local embeddings" in Settings</system:String>
+    <system:String x:Key="Help_Embeddings_Text">Select Local in Embeddings, download a model and load it. Generate embeddings in the knowledge base. Changing models preserves the documents. Rebuild the vectors when you switch.</system:String>
     
     <system:String x:Key="Help_Shortcuts">Keyboard Shortcuts</system:String>
     <system:String x:Key="Help_Shortcut_Send">Enter - Send message</system:String>
@@ -240,23 +222,22 @@ Do you want to continue?</system:String>
     <system:String x:Key="Help_Shortcut_Stop">Escape - Stop generation</system:String>
 
     <!-- Validation Messages -->
-    <system:String x:Key="Validation_NoApiKey">⚠️ No API key configured! Go to Settings and configure your API key to use chat.</system:String>
-    <system:String x:Key="Validation_NoApiKeyAnalysis">⚠️ No API key configured! Go to Settings and configure your API key to analyze documents.</system:String>
+    <system:String x:Key="Validation_NoApiKey">Choose a local model or enter a provider key in Settings.</system:String>
+    <system:String x:Key="Validation_NoApiKeyAnalysis">Choose a local model or enter a provider key in Settings.</system:String>
     <system:String x:Key="Validation_EmptyKnowledgeBase">📚 Knowledge base is empty!
 
 To use RAG (document search):
 1. Click 'Add Documents' and select files
 2. Click 'Generate Embeddings'
 3. Enable RAG in chat settings</system:String>
-    <system:String x:Key="Chat_Welcome">Start a conversation!</system:String>
-    <system:String x:Key="Chat_WelcomeHint">Type a message below and press Enter.
-Make sure you have an API key configured in Settings.</system:String>
+    <system:String x:Key="Chat_Welcome">What would you like to ask?</system:String>
+    <system:String x:Key="Chat_WelcomeHint">Choose a local model or a provider in Settings. You can bring a verified quote here from Sources and edit it before sending.</system:String>
 
     <!-- Button Labels -->
     <system:String x:Key="Btn_NewChat">+ New Chat</system:String>
     <system:String x:Key="Btn_DeleteSelected">Delete Selected</system:String>
-    <system:String x:Key="Btn_Export">📤 Export</system:String>
-    <system:String x:Key="Btn_Import">📥 Import</system:String>
+    <system:String x:Key="Btn_Export">Export</system:String>
+    <system:String x:Key="Btn_Import">Import</system:String>
     <system:String x:Key="Btn_Send">Send</system:String>
     <system:String x:Key="Btn_Stop">Stop</system:String>
     <system:String x:Key="Btn_AddDocuments">Add Documents</system:String>
@@ -265,7 +246,98 @@ Make sure you have an API key configured in Settings.</system:String>
     <system:String x:Key="Btn_Use">Use</system:String>
     <system:String x:Key="Btn_ShowDetails">Show Details</system:String>
     <system:String x:Key="Btn_SaveSettings">Save Settings</system:String>
-    <system:String x:Key="Btn_DownloadModel">Download model (~2.4 GB)</system:String>
+    <system:String x:Key="Btn_DownloadModel">Download Phi-3 Mini</system:String>
+    <system:String x:Key="Download_Paused">Download stopped. Select Download again to resume.</system:String>
+    <system:String x:Key="Download_Failed">Could not complete the download. Check disk space and your connection, then try again.</system:String>
     <system:String x:Key="Chk_UseLocalLlm">Use local LLM model (offline)</system:String>
 
+
+    <system:String x:Key="Nav_Sources">Sources</system:String>
+    <system:String x:Key="Sources_Add">Add files</system:String>
+    <system:String x:Key="Sources_Title">Source explorer</system:String>
+    <system:String x:Key="Sources_Banner">Find the original passage</system:String>
+    <system:String x:Key="Sources_Intro">Search your documents and check the exact words before you quote them.</system:String>
+    <system:String x:Key="Sources_Example">Example library</system:String>
+    <system:String x:Key="Sources_Library">My files</system:String>
+    <system:String x:Key="Sources_Lookup">Search</system:String>
+    <system:String x:Key="Sources_Sources">sources</system:String>
+    <system:String x:Key="Sources_Results">Matches</system:String>
+    <system:String x:Key="Sources_Preview">Source text</system:String>
+    <system:String x:Key="Sources_Copy">Copy citation</system:String>
+    <system:String x:Key="Sources_Chat">Use in chat</system:String>
+    <system:String x:Key="Sources_Recheck">Verify again</system:String>
+    <system:String x:Key="Sources_Pass">Verified</system:String>
+    <system:String x:Key="Sources_Verified">The quote still matches this source.</system:String>
+    <system:String x:Key="Sources_Empty">Enter keywords to search your library. Files stay on this device.</system:String>
+    <system:String x:Key="Sources_RemoteHint">Enter a query to send to your LLM Memory server.</system:String>
+    <system:String x:Key="Sources_AccessDenied">The server rejected access. Check the project key in Settings.</system:String>
+    <system:String x:Key="Sources_WrongAddress">Recall is unavailable here. Check the LLM Memory 2.0 server address.</system:String>
+    <system:String x:Key="Sources_RateLimit">The server is handling too many requests. Try again shortly.</system:String>
+    <system:String x:Key="Sources_Timeout">The server took too long to reply. Try again.</system:String>
+    <system:String x:Key="Sources_TooLong">Shorten the query to 512 characters.</system:String>
+    <system:String x:Key="Sources_TooSmall">A matching passage needs more space. Increase the byte limit.</system:String>
+    <system:String x:Key="Sources_NoMatches">No matching passage. Try fewer words.</system:String>
+    <system:String x:Key="Sources_Unavailable">This passage is no longer current. Search again.</system:String>
+    <system:String x:Key="Sources_ReadError">Cannot read this source. Check the file or server connection.</system:String>
+    <system:String x:Key="Sources_Copied">Citation copied.</system:String>
+    <system:String x:Key="Sources_CopyError">The clipboard is busy. Please try again.</system:String>
+    <system:String x:Key="Sources_SetupHint">Connect a read-only LLM Memory project to search its active notes.</system:String>
+    <system:String x:Key="Sources_Configure">Connection settings</system:String>
+    <system:String x:Key="Sources_Indexing">Indexing locally…</system:String>
+    <system:String x:Key="Sources_Imported">Files indexed. Enter keywords to find a passage.</system:String>
+    <system:String x:Key="Sources_ImportError">Could not read one of the files. Previously imported files are available.</system:String>
+    <system:String x:Key="Sources_Budget">Payload limit</system:String>
+    <system:String x:Key="Settings_ChatBudget">Library evidence limit for chat (RAG)</system:String>
+    <system:String x:Key="Settings_MemoryHelp">Save settings and return to Sources. Search sends your query to this server. Preview verifies the quote and fetches the note.</system:String>
+    <system:String x:Key="Sources_Temporary">Demo profile</system:String>
+    <system:String x:Key="Sources_Local">Local search</system:String>
+    <system:String x:Key="Sources_Requests">Network requests</system:String>
+    <system:String x:Key="Sources_Offline">No network requests</system:String>
+    <system:String x:Key="Sources_Searching">Searching…</system:String>
+    <system:String x:Key="Sources_Hint">Select a result to inspect it here.</system:String>
+    <system:String x:Key="Sources_SampleHint">Fictional field notes · Read only</system:String>
+    <system:String x:Key="Sources_SavedKey">API keys are protected for your Windows account. Messages, documents and exports are stored as ordinary local data.</system:String>
+    <system:String x:Key="Sources_Link">Enable read-only access to LLM Memory 2.0</system:String>
+    <system:String x:Key="Sources_Endpoint">Server URL (HTTPS or localhost)</system:String>
+    <system:String x:Key="Sources_ProjectKey">Project key</system:String>
+    <system:String x:Key="Sources_NoModel">No model required</system:String>
+    <system:String x:Key="Sources_BudgetTip">Limit for quoted text and metadata in UTF-8 bytes. Search again to apply changes to LLM Memory.</system:String>
+    <system:String x:Key="Sources_Shortcut">Find a passage</system:String>
+    <system:String x:Key="Sources_Welcome">Imported files are searchable immediately. Generate vectors separately if you want semantic search.</system:String>
+    <system:String x:Key="Sources_OpenFolder">Local library</system:String>
+    <system:String x:Key="Sources_Remote">Connected project</system:String>
+    <system:String x:Key="Chat_GenerateTitles">Generate a title after the first reply</system:String>
+    <system:String x:Key="Chat_Suggest">Suggest a title</system:String>
+    <system:String x:Key="Chat_AutoExecute">Apply automatically</system:String>
+    <system:String x:Key="Chat_TitleHelp">This sends the first question and the start of the reply to the selected model in an extra request. The title history stays in the conversation. You can undo either mode.</system:String>
+    <system:String x:Key="Chat_ApplyTitle">Apply</system:String>
+    <system:String x:Key="Chat_DismissTitle">Dismiss</system:String>
+    <system:String x:Key="Chat_UndoTitle">Undo title</system:String>
+    <system:String x:Key="Chat_AiTitle">AI title</system:String>
+    <system:String x:Key="Chat_TitleFailed">The title could not be changed. Your conversation is saved.</system:String>
+    <system:String x:Key="Chat_SaveFailed">Could not save this setting.</system:String>
+    <system:String x:Key="Chat_RequestFailed">The request failed. Check your model, its context limit and provider settings.</system:String>
+    <system:String x:Key="Chat_RagHint">Include matching passages from your library.</system:String>
+    <system:String x:Key="Chat_SearchHistory">Search history</system:String>
+    <system:String x:Key="Chat_Index">Index</system:String>
+    <system:String x:Key="Chat_IndexHint">Generate vectors for the conversation history with the selected local or remote embedding model.</system:String>
+    <system:String x:Key="Chat_Library">Conversations</system:String>
+    <system:String x:Key="Chat_Prompt">Message</system:String>
+    <system:String x:Key="Chat_HistoryHint">Search indexed messages</system:String>
+    <system:String x:Key="Chat_Empty">Your conversations will appear here.</system:String>
+    <system:String x:Key="Chat_ShowHistory">Toggle conversation list</system:String>
+    <system:String x:Key="Chat_RagTest">Enter a search term to inspect the passages. Vector and hybrid modes can use the configured embedding service.</system:String>
+    <system:String x:Key="Settings_EmbeddingId">Embedding model ID</system:String>
+    <system:String x:Key="Settings_EmbeddingHelp">Used by OpenRouter, OpenAI or Azure OpenAI. Leave blank for text search only. Local embeddings take precedence.</system:String>
+    <system:String x:Key="Settings_KeysLink">Get API key</system:String>
+    <system:String x:Key="Settings_Direct">Direct API</system:String>
+    <system:String x:Key="Settings_Favorites">Favorite models</system:String>
+    <system:String x:Key="Settings_LanguageHelp">Interface language</system:String>
+    <system:String x:Key="KB_IndexHint">Choose a local embedding model or configure a provider in Settings.</system:String>
+    <system:String x:Key="KB_RemoteIndex">Indexing will send document passages to this provider.</system:String>
+    <system:String x:Key="DA_EmptyHint">Paste text on the left. When you select Analyze, the selected model receives that text.</system:String>
+    <system:String x:Key="DA_Copied">Response copied.</system:String>
+    <system:String x:Key="DA_FullResponse">Full response</system:String>
+    <system:String x:Key="DA_Met">Met</system:String>
+    <system:String x:Key="DA_Unmet">Unmet</system:String>
 </ResourceDictionary>

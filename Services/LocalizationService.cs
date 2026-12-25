@@ -41,12 +41,12 @@ public class LocalizationService : ILocalizationService
         
         try
         {
-            dict.Source = new Uri($"pack://application:,,,/Resources/Strings.{cultureCode}.xaml");
+            dict.Source = new Uri($"pack://application:,,,/WPFLLM;component/Resources/Strings.{cultureCode}.xaml");
         }
         catch
         {
             // Fallback to English
-            dict.Source = new Uri("pack://application:,,,/Resources/Strings.en-US.xaml");
+            dict.Source = new Uri("pack://application:,,,/WPFLLM;component/Resources/Strings.en-US.xaml");
             cultureCode = "en-US";
         }
 

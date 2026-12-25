@@ -366,4 +366,25 @@ FodyWeavers.xsd
 .env
 *.env
 .env.*
-!.env.exampleWPFLLM-v1.0.0-win-x64.zip
+!.env.example
+
+# Local application state, test profiles and reproducible packages
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+appsettings.Local.json
+appsettings.*.Local.json
+secrets.json
+.mcp.json
+*.nupkg
+*.snupkg
+*.msix
+*.msixbundle
+/WPFLLM-*.zip
+/nuget/
+/TokenizerRust/target/
+*.pfx
+*.p12
+!**/packages.lock.json

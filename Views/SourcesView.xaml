@@ -1,0 +1,297 @@
+<UserControl x:Class="WPFLLM.Views.SourcesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:WPFLLM.Views"
+             Foreground="#192640" SizeChanged="OnWorkspaceSizeChanged">
+    <UserControl.Resources>
+        <Style x:Key="BudgetSlider" TargetType="Slider">
+            <Setter Property="IsMoveToPointEnabled" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid Height="24">
+                            <Border Height="4" Background="#D2D9E7" CornerRadius="2" Margin="4,0"/>
+                            <Track Name="PART_Track" VerticalAlignment="Center">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="Slider.DecreaseLarge">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="RepeatButton">
+                                                <Border Height="4" Background="#5053C7" CornerRadius="2"/>
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Cursor="Hand" Width="14" Height="14">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Ellipse Fill="White" Stroke="#5053C7" StrokeThickness="4"/>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="Slider.IncreaseLarge" Opacity="0"/>
+                                </Track.IncreaseRepeatButton>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="9"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Margin="2,1">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="Vertical">
+                                <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0"/></Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template><ControlTemplate TargetType="Thumb">
+                                            <Border Background="#C3CCDD" CornerRadius="3"/>
+                                        </ControlTemplate></Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0"/></Track.IncreaseRepeatButton>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Frame" TargetType="Border">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="CornerRadius" Value="13"/>
+            <Setter Property="BorderBrush" Value="#DFE4ED"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style x:Key="Section" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#16233F"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="17"/>
+        </Style>
+        <Style x:Key="Detail" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#586883"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="SourceOption" TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="14,8"/>
+            <Setter Property="Foreground" Value="#4C5B73"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="#3D43BB"/>
+                                <Setter Property="Background" Value="#F3F4FC"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Foreground" Value="#3F41B1"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                <Setter Property="Background" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="MatchItem" TargetType="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#E2E6ED"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="0,0,2,9"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border Padding="14" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1" CornerRadius="10">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#F8F9FF"/></Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Background" Value="#F0F1FF"/>
+                                <Setter Property="BorderBrush" Value="#6467DF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <Grid Margin="28,20,28,21">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <DockPanel Margin="0,0,0,17">
+            <Button DockPanel.Dock="Right" Command="{Binding ImportCommand}" Style="{StaticResource PrimaryButton}"
+                    IsEnabled="{Binding Busy, Converter={StaticResource InverseBool}}" Padding="16,9">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE710;" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                    <TextBlock Text="{DynamicResource Sources_Add}"/>
+                </StackPanel>
+            </Button>
+            <TextBlock Text="{DynamicResource Sources_Title}" Foreground="#162443" FontSize="26"
+                       FontWeight="SemiBold" VerticalAlignment="Center"/>
+        </DockPanel>
+
+        <Border x:Name="Banner" Grid.Row="1" CornerRadius="15" Background="#1C2855" Height="187">
+            <Grid SizeChanged="ClipBanner">
+                <views:Observatory x:Name="Sky" HorizontalAlignment="Right" Width="484" Height="187"/>
+                <StackPanel VerticalAlignment="Center" Margin="29,0,14,0" HorizontalAlignment="Left">
+                    <Border Background="#2C3F76" CornerRadius="5" HorizontalAlignment="Left" Padding="10,5" Margin="0,0,0,10">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="6" Height="6" Fill="#8EE3CF" Margin="0,0,8,0"/>
+                            <TextBlock Text="{DynamicResource Sources_NoModel}" FontWeight="SemiBold" Foreground="#C3EFE8" FontSize="12"
+                                       Visibility="{Binding IsMemory, Converter={StaticResource InverseBoolToVisConverter}}"/>
+                            <TextBlock Text="LLM Memory 2.0" Foreground="#C3EFE8" FontWeight="SemiBold" FontSize="12"
+                                       Visibility="{Binding IsMemory, Converter={StaticResource BoolToVis}}"/>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock x:Name="Headline" Text="{DynamicResource Sources_Banner}" FontSize="31" Foreground="White" FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="458" HorizontalAlignment="Left"/>
+                    <TextBlock x:Name="Subtitle" Text="{DynamicResource Sources_Intro}" FontSize="15" Foreground="#D4DDF6" TextWrapping="Wrap"
+                               HorizontalAlignment="Left" Margin="0,6,0,0" MaxWidth="410" LineHeight="22"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="2" Margin="0,16,0,17">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0">
+                    <TextBlock Text="{DynamicResource Sources_Budget}" Style="{StaticResource Detail}" Margin="0,0,9,0"/>
+                    <Slider Style="{StaticResource BudgetSlider}" Minimum="256" Maximum="8192" Width="110" Value="{Binding Budget}" TickFrequency="128"
+                            SmallChange="128" LargeChange="512" VerticalAlignment="Center" IsSnapToTickEnabled="True"
+                            ToolTip="{DynamicResource Sources_BudgetTip}" AutomationProperties.Name="{DynamicResource Sources_Budget}"/>
+                    <TextBlock Style="{StaticResource Detail}" MinWidth="60" TextAlignment="Right" Foreground="#484CC2"
+                               FontWeight="SemiBold" Text="{Binding Budget, StringFormat={}{0:N0} B}"/>
+                </StackPanel>
+                <Border Background="#E5E9F1" CornerRadius="9" Padding="3" HorizontalAlignment="Left">
+                    <ListBox BorderThickness="0" Background="Transparent" Padding="0" ItemContainerStyle="{StaticResource SourceOption}"
+                             SelectedIndex="{Binding Location}" IsEnabled="{Binding Busy, Converter={StaticResource InverseBool}}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                        <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                        <ListBoxItem Content="{DynamicResource Sources_Library}"/>
+                        <ListBoxItem Content="{DynamicResource Sources_Example}"/>
+                        <ListBoxItem Content="LLM Memory"/>
+                    </ListBox>
+                </Border>
+            </DockPanel>
+            <Border Grid.Row="1" Style="{StaticResource Frame}" Padding="13,5,5,5" Margin="0,12,0,0" CornerRadius="11">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Left" Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                               Foreground="#556789" FontSize="18" VerticalAlignment="Center" Margin="2,0,13,0"/>
+                    <Button DockPanel.Dock="Right" Content="{DynamicResource Sources_Lookup}" Style="{StaticResource PrimaryButton}"
+                            IsEnabled="{Binding Busy, Converter={StaticResource InverseBool}}" Padding="23,9" Command="{Binding SearchCommand}"/>
+                    <Border DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,14,0" Padding="7,3" CornerRadius="4"
+                            BorderThickness="1" BorderBrush="#E1E5EF">
+                        <TextBlock Text="Ctrl + K" FontSize="11" Foreground="#63738B"/>
+                    </Border>
+                    <TextBox x:Name="SearchBox" MaxLength="512" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="{DynamicResource Sources_Shortcut}" FontSize="16" Foreground="#192640"
+                             BorderThickness="0" Background="White" VerticalContentAlignment="Center">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Enter" Command="{Binding SearchCommand}"/>
+                        </TextBox.InputBindings>
+                    </TextBox>
+                </DockPanel>
+            </Border>
+        </Grid>
+        <Grid Grid.Row="3">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="0.86*"/><ColumnDefinition Width="17"/><ColumnDefinition Width="1.30*"/></Grid.ColumnDefinitions>
+            <Border Style="{StaticResource Frame}" Padding="16">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <DockPanel Margin="1,0,1,14">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Summary}" FontSize="11.5" Style="{StaticResource Detail}"/>
+                        <TextBlock Text="{DynamicResource Sources_Results}" Style="{StaticResource Section}"/>
+                    </DockPanel>
+                    <ListBox Grid.Row="1" BorderThickness="0" Padding="0" Background="White"
+                             ItemsSource="{Binding Hits}" SelectedItem="{Binding Selected, Mode=TwoWay}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             ItemContainerStyle="{StaticResource MatchItem}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="30"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <Border Background="#E0E4FF" CornerRadius="6" Width="25" Height="25" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                        <TextBlock Text="{Binding Rank, StringFormat={}{0:00}}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   FontSize="12" Foreground="#4846AE" FontWeight="SemiBold"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Margin="5,0,0,0">
+                                        <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontSize="14" FontWeight="SemiBold" Foreground="#172746" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Style="{StaticResource Detail}" Margin="0,3,0,7">
+                                            <Run Text="{Binding Label, Mode=OneWay}"/> · <Run Text="{Binding Range, Mode=OneWay}"/>
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="42"
+                                                   LineHeight="20" FontSize="13" Foreground="#4A5974"/>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <StackPanel Grid.Row="1" VerticalAlignment="Center" Visibility="{Binding HasSelection, Converter={StaticResource InverseBoolToVisConverter}}">
+                        <TextBlock Text="{Binding EmptyHint}" TextWrapping="Wrap" TextAlignment="Center" Margin="15,4" Style="{StaticResource Detail}" FontSize="14"/>
+                        <TextBlock Text="{DynamicResource Sources_Searching}" Visibility="{Binding Busy, Converter={StaticResource BoolToVis}}"
+                                   Style="{StaticResource Detail}" HorizontalAlignment="Center"/>
+                        <Button Content="{DynamicResource Sources_Configure}" Command="{Binding ConfigureCommand}" Style="{StaticResource SecondaryButton}"
+                                Visibility="{Binding NeedsSetup, Converter={StaticResource BoolToVis}}" Margin="0,12,0,0" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Grid.Row="2" Style="{StaticResource Detail}" Margin="1,8,0,0" Text="{DynamicResource Sources_SampleHint}"
+                               Visibility="{Binding IsSample, Converter={StaticResource BoolToVis}}"/>
+                </Grid>
+            </Border>
+            <Border Grid.Column="2" Style="{StaticResource Frame}" Padding="22,16,22,17">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel>
+                        <Border DockPanel.Dock="Right" Background="#DDFAEF" CornerRadius="11" Padding="10,4"
+                                Visibility="{Binding Verified, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="6" Height="6" Fill="#04795D" Margin="0,0,6,0"/>
+                                <TextBlock Text="{DynamicResource Sources_Pass}" Foreground="#06684D" FontWeight="SemiBold" FontSize="12"/>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="{DynamicResource Sources_Preview}" Style="{StaticResource Section}"/>
+                    </DockPanel>
+                    <TextBlock Grid.Row="1" Text="{DynamicResource Sources_Hint}" Style="{StaticResource Detail}" HorizontalAlignment="Center"
+                               Visibility="{Binding HasSelection, Converter={StaticResource InverseBoolToVisConverter}}"/>
+                    <Grid Grid.Row="1" Margin="0,10,0,4" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                        <TextBlock TextTrimming="CharacterEllipsis" Style="{StaticResource Detail}" Margin="0,0,0,11">
+                            <Run Text="{Binding Selected.Name, Mode=OneWay}"/> · UTF-16 <Run Text="{Binding Selected.Range, Mode=OneWay}"/>
+                        </TextBlock>
+                        <ScrollViewer x:Name="SourceScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,-12,0">
+                            <TextBlock LineHeight="23" TextWrapping="Wrap" Margin="0,0,13,0" FontSize="14"
+                                       Foreground="#4B5C78" xml:space="preserve"><Run Text="{Binding Before, Mode=OneWay}"/><Run x:Name="MarkedText" Background="#FFEDB0" Foreground="#182343" FontWeight="SemiBold" Text="{Binding Selection, Mode=OneWay, NotifyOnTargetUpdated=True}" TargetUpdated="RevealQuote"/><Run Text="{Binding After, Mode=OneWay}"/></TextBlock>
+                        </ScrollViewer>
+                    </Grid>
+                    <TextBlock Grid.Row="2" Text="{Binding Notice}" Foreground="#3B5891" FontSize="12" TextWrapping="Wrap" Margin="0,1,0,4"/>
+                    <WrapPanel Grid.Row="3" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
+                        <Button Content="{DynamicResource Sources_Copy}" Command="{Binding CopyCommand}" Style="{StaticResource PrimaryButton}" Margin="0,3,8,0" FontSize="13"/>
+                        <Button Content="{DynamicResource Sources_Chat}" Command="{Binding UseInChatCommand}" Style="{StaticResource SecondaryButton}" Margin="0,3,8,0" FontSize="13"/>
+                        <Button Content="{DynamicResource Sources_Recheck}" Command="{Binding VerifyCommand}" Style="{StaticResource SecondaryButton}" Margin="0,3,0,0" FontSize="13"/>
+                    </WrapPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -41,6 +41,8 @@ public class SettingsServiceIntegrationTests
     }
 
     [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    [TestCategory("WindowsProfile")]
     public async Task GetSettingsAsync_SavedSettings_ShouldReturnSaved()
     {
         var saved = new AppSettings
@@ -63,6 +65,8 @@ public class SettingsServiceIntegrationTests
     #region Save Settings Tests
 
     [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    [TestCategory("WindowsProfile")]
     public async Task SaveSettingsAsync_ShouldPersist()
     {
         var settings = new AppSettings
@@ -81,6 +85,8 @@ public class SettingsServiceIntegrationTests
     }
 
     [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    [TestCategory("WindowsProfile")]
     public async Task SaveSettingsAsync_ShouldOverwrite()
     {
         var settings1 = new AppSettings { ApiKey = "first" };
@@ -98,6 +104,8 @@ public class SettingsServiceIntegrationTests
     #region Complex Settings Tests
 
     [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    [TestCategory("WindowsProfile")]
     public async Task SaveSettingsAsync_AllFields_ShouldPersistAll()
     {
         var settings = new AppSettings

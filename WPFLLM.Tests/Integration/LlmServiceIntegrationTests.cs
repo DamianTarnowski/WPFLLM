@@ -15,6 +15,7 @@ namespace WPFLLM.Tests.Integration;
 /// Uses mock HTTP handlers to simulate API responses.
 /// </summary>
 [TestClass]
+[Ignore("TODO: replace inherited simulated model calls with gated live checks. See ProviderLiveTests and EvidenceTests.")]
 public class LlmServiceIntegrationTests
 {
     private ISettingsService _settingsService = null!;

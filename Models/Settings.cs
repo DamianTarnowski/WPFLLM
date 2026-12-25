@@ -2,17 +2,43 @@ using System.IO;
 
 namespace WPFLLM.Models;
 
-public class AppSettings
+public sealed record AppSettings
 {
+    public override string ToString() => $"WPFLLM settings ({Language})";
     public string ApiKey { get; set; } = string.Empty;
     public string ApiEndpoint { get; set; } = "https://openrouter.ai/api/v1";
-    public string Model { get; set; } = "openai/gpt-4o-mini";
+    public string Model { get; set; } = "openai/gpt-6-luna";
     public bool UseOpenRouter { get; set; } = true;
     public string NativeProvider { get; set; } = "OpenAI";
     public double Temperature { get; set; } = 0.7;
     public int MaxTokens { get; set; } = 4096;
     public string SystemPrompt { get; set; } = "You are a helpful assistant.";
+    public bool GenerateTitles { get; set; }
+    public AiAutomationMode TitleMode { get; set; } = AiAutomationMode.Suggest;
     public bool UseRag { get; set; } = false;
+    public int EvidenceBudget { get; set; } = 4096;
+    public string MemoryEndpoint { get; set; } = "";
+    // Opaque, in-process identity. Quotes must never retain a credential or follow a project switch.
+    internal object MemorySession { get; private set; } = new();
+    public string MemoryKey
+    {
+        get;
+        set
+        {
+            if (field != value) MemorySession = new();
+            field = value ?? "";
+        }
+    } = "";
+    public bool UseMemoryServer
+    {
+        get;
+        set
+        {
+            if (field != value) MemorySession = new();
+            field = value;
+        }
+    }
+    public string EmbeddingModel { get; set; } = "text-embedding-3-small";
     public int RagTopK { get; set; } = 3;
     public double RagMinSimilarity { get; set; } = 0.5; // 50% default - more permissive for better recall
     public RetrievalMode RagRetrievalMode { get; set; } = RetrievalMode.Hybrid;
@@ -66,17 +92,17 @@ public static class EmbeddingModels
         ["multilingual-e5-large-instruct"] = new()
         {
             Id = "multilingual-e5-large-instruct",
-            DisplayName = "Multilingual E5 Large Instruct ⭐ REKOMENDOWANY",
-            Description = "🏆 NAJLEPSZY DO RAG! GAP 14.4%, testowany produkcyjnie. Fine-tuned na 1B+ parach. Format: 'Instruct: [zadanie]\\nQuery: [pytanie]' dla zapytań, dokumenty bez prefiksu. Cross-language PL↔EN działa!",
+            DisplayName = "Multilingual E5 Large Instruct",
+            Description = "Instruction-aware queries and unprefixed passages.",
             Dimensions = 1024,
-            SizeBytes = 2_200_000_000,
-            RequiredFiles = ["model.onnx", "tokenizer.json"],
-            HuggingFaceRepo = "intfloat/multilingual-e5-large-instruct",
-            Languages = ["pl", "en", "de", "fr", "es", "it", "pt", "nl", "ru", "zh", "ja", "ko", "+90 więcej"],
+            SizeBytes = ModelCatalog.Get("multilingual-e5-large-instruct").Bytes,
+            RequiredFiles = ModelCatalog.Get("multilingual-e5-large-instruct").Names,
+            HuggingFaceRepo = ModelCatalog.Get("multilingual-e5-large-instruct").Repository,
+            Languages = ["pl", "en", "de", "fr", "es", "it", "pt", "nl", "ru", "zh", "ja", "ko", "+90"],
             QualityRating = 5,
             RamRequired = "4-6 GB RAM",
-            InferenceSpeed = "~150-300ms/tekst",
-            RecommendedFor = "Najlepsza jakość, zaawansowane wyszukiwanie semantyczne",
+            InferenceSpeed = "CPU · ONNX",
+            RecommendedFor = "Custom retrieval instructions",
             IsInstructModel = true,
             DefaultTaskInstruction = "Given a web search query, retrieve relevant passages that answer the query"
         },
@@ -84,51 +110,51 @@ public static class EmbeddingModels
         {
             Id = "multilingual-e5-large",
             DisplayName = "Multilingual E5 Large",
-            Description = "Najwyższa jakość embeddingów. Model oparty na XLM-RoBERTa-large, 24 warstwy transformera. Doskonały dla języka polskiego i innych języków słowiańskich. Prefix query:/passage: dodawany automatycznie.",
+            Description = "Multilingual passage search with query and passage prefixes.",
             Dimensions = 1024,
-            SizeBytes = 2_200_000_000,
-            RequiredFiles = ["model.onnx", "tokenizer.json"],
-            HuggingFaceRepo = "intfloat/multilingual-e5-large",
-            Languages = ["pl", "en", "de", "fr", "es", "it", "pt", "nl", "ru", "zh", "ja", "ko", "+90 więcej"],
+            SizeBytes = ModelCatalog.Get("multilingual-e5-large").Bytes,
+            RequiredFiles = ModelCatalog.Get("multilingual-e5-large").Names,
+            HuggingFaceRepo = ModelCatalog.Get("multilingual-e5-large").Repository,
+            Languages = ["pl", "en", "de", "fr", "es", "it", "pt", "nl", "ru", "zh", "ja", "ko", "+90"],
             QualityRating = 5,
             RamRequired = "4-6 GB RAM",
-            InferenceSpeed = "~150-300ms/tekst",
-            RecommendedFor = "Produkcja, wysoka precyzja wyszukiwania, dokumenty wielojęzyczne"
+            InferenceSpeed = "CPU · ONNX",
+            RecommendedFor = "Multilingual libraries"
         },
         ["multilingual-e5-base"] = new()
         {
             Id = "multilingual-e5-base",
             DisplayName = "Multilingual E5 Base",
-            Description = "Bardzo dobra jakość przy rozsądnym rozmiarze. Model oparty na XLM-RoBERTa-base, 12 warstw transformera. Świetny kompromis między jakością a wydajnością.",
+            Description = "A mid-sized multilingual encoder for local retrieval.",
             Dimensions = 768,
-            SizeBytes = 1_100_000_000,
-            RequiredFiles = ["model.onnx", "tokenizer.json"],
-            HuggingFaceRepo = "intfloat/multilingual-e5-base",
-            Languages = ["pl", "en", "de", "fr", "es", "it", "pt", "nl", "ru", "zh", "ja", "ko", "+90 więcej"],
+            SizeBytes = ModelCatalog.Get("multilingual-e5-base").Bytes,
+            RequiredFiles = ModelCatalog.Get("multilingual-e5-base").Names,
+            HuggingFaceRepo = ModelCatalog.Get("multilingual-e5-base").Repository,
+            Languages = ["pl", "en", "de", "fr", "es", "it", "pt", "nl", "ru", "zh", "ja", "ko", "+90"],
             QualityRating = 4,
             RamRequired = "2-3 GB RAM",
-            InferenceSpeed = "~80-150ms/tekst",
-            RecommendedFor = "Większość zastosowań, balans jakości i szybkości"
+            InferenceSpeed = "CPU · ONNX",
+            RecommendedFor = "Everyday desktop use"
         },
         ["multilingual-e5-small"] = new()
         {
             Id = "multilingual-e5-small",
             DisplayName = "Multilingual E5 Small",
-            Description = "Lekki i szybki model. Tylko 6 warstw transformera, idealny na słabszy sprzęt lub gdy priorytetem jest szybkość. Jakość niższa ale wystarczająca dla prostych zastosowań.",
+            Description = "A compact multilingual encoder with 384-dimensional vectors.",
             Dimensions = 384,
-            SizeBytes = 470_000_000,
-            RequiredFiles = ["model.onnx", "tokenizer.json"],
-            HuggingFaceRepo = "intfloat/multilingual-e5-small",
-            Languages = ["pl", "en", "de", "fr", "es", "it", "pt", "nl", "ru", "zh", "ja", "ko", "+90 więcej"],
+            SizeBytes = ModelCatalog.Get("multilingual-e5-small").Bytes,
+            RequiredFiles = ModelCatalog.Get("multilingual-e5-small").Names,
+            HuggingFaceRepo = ModelCatalog.Get("multilingual-e5-small").Repository,
+            Languages = ["pl", "en", "de", "fr", "es", "it", "pt", "nl", "ru", "zh", "ja", "ko", "+90"],
             QualityRating = 3,
             RamRequired = "1-2 GB RAM",
-            InferenceSpeed = "~30-60ms/tekst",
-            RecommendedFor = "Słabszy sprzęt, szybkie prototypy, duże ilości tekstów"
+            InferenceSpeed = "CPU · ONNX",
+            RecommendedFor = "Smaller downloads and lower memory use"
         }
     };
 
     public static string GetModelsPath() => 
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WPFLLM", "models");
+        Path.Combine(ProfilePaths.Root, "models");
     
     public static string GetModelPath(string modelId) => 
         Path.Combine(GetModelsPath(), modelId);
@@ -156,21 +182,21 @@ public static class LocalLlmModels
         ["phi-3-mini-4k-instruct"] = new()
         {
             Id = "phi-3-mini-4k-instruct",
-            DisplayName = "Phi-3 Mini 4K Instruct ⭐ REKOMENDOWANY",
-            Description = "Najlepszy model na zwykły komputer! 3.8B parametrów, świetna jakość, rozumie polski. Optymalny dla RAG i asystenta.",
-            SizeBytes = 2_400_000_000,
-            RequiredFiles = ["phi3-mini-4k-instruct-cpu-int4-rtn-block-32-acc-level-4.onnx", "phi3-mini-4k-instruct-cpu-int4-rtn-block-32-acc-level-4.onnx.data", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "genai_config.json"],
-            HuggingFaceRepo = "microsoft/Phi-3-mini-4k-instruct-onnx",
+            DisplayName = "Phi-3 Mini 4K Instruct",
+            Description = "Local CPU inference with INT4 weights and a 4,096-token context window.",
+            SizeBytes = ModelCatalog.Get("phi-3-mini-4k-instruct").Bytes,
+            RequiredFiles = ModelCatalog.Get("phi-3-mini-4k-instruct").Names,
+            HuggingFaceRepo = ModelCatalog.Get("phi-3-mini-4k-instruct").Repository,
             ContextLength = 4096,
             QualityRating = 4,
             RamRequired = "4-6 GB RAM",
-            InferenceSpeed = "~15-30 tok/s (CPU INT4)",
+            InferenceSpeed = "CPU · INT4",
             ChatTemplate = "phi3"
         }
     };
 
     public static string GetModelsPath() => 
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WPFLLM", "models");
+        Path.Combine(ProfilePaths.Root, "models");
     
     public static string GetModelPath(string modelId) => 
         Path.Combine(GetModelsPath(), modelId);
@@ -206,9 +232,10 @@ public static class ApiProviders
 {
     public static readonly Dictionary<string, ApiProviderInfo> NativeProviders = new()
     {
-        ["OpenAI"] = new("OpenAI", "https://api.openai.com/v1", "GPT-4o, GPT-4, o1, o3", "https://platform.openai.com/api-keys"),
-        ["Anthropic"] = new("Anthropic", "https://api.anthropic.com/v1", "Claude 3.5/4 Sonnet, Opus, Haiku", "https://console.anthropic.com/"),
-        ["Google"] = new("Google AI", "https://generativelanguage.googleapis.com/v1beta", "Gemini 2.0/1.5 Pro, Flash", "https://aistudio.google.com/apikey"),
+        ["OpenAI"] = new("OpenAI", "https://api.openai.com/v1", "GPT models via the OpenAI Responses API", "https://platform.openai.com/api-keys"),
+        ["Azure OpenAI"] = new("Azure OpenAI", "https://your-resource.openai.azure.com", "Enter your Azure endpoint and deployment name.", "https://ai.azure.com"),
+        ["Anthropic"] = new("Anthropic", "https://api.anthropic.com/v1", "Claude Messages API", "https://console.anthropic.com/"),
+        ["Google"] = new("Google AI", "https://generativelanguage.googleapis.com/v1beta", "Gemini API", "https://aistudio.google.com/apikey"),
         ["Mistral"] = new("Mistral", "https://api.mistral.ai/v1", "Mistral Large, Medium, Small", "https://console.mistral.ai/api-keys"),
         ["Groq"] = new("Groq", "https://api.groq.com/openai/v1", "Llama 3, Mixtral (bardzo szybkie)", "https://console.groq.com/keys"),
         ["Together"] = new("Together AI", "https://api.together.xyz/v1", "Llama, Qwen, DeepSeek", "https://api.together.ai/settings/api-keys"),

@@ -11,7 +11,7 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                
+
                 <!-- Delete button (left for assistant, right for user) -->
                 <Button x:Name="DeleteBtn"
                         Grid.Column="0"
@@ -38,7 +38,7 @@
                         </Style>
                     </Button.Style>
                 </Button>
-                
+
                 <Border Grid.Column="1" Padding="12,8" CornerRadius="12" MaxWidth="600">
                     <Border.Style>
                         <Style TargetType="Border">
@@ -50,12 +50,12 @@
                             </Style.Triggers>
                         </Style>
                     </Border.Style>
-                    <TextBlock Text="{Binding Content}" 
+                    <TextBlock Text="{Binding Content}"
                                TextWrapping="Wrap"
                                Foreground="{StaticResource TextBrush}"
                                FontSize="14"/>
                 </Border>
-                
+
                 <!-- Delete button for user messages (on right) -->
                 <Button x:Name="DeleteBtnUser"
                         Grid.Column="1"
@@ -83,7 +83,7 @@
                         </Style>
                     </Button.Style>
                 </Button>
-                
+
                 <Grid.Triggers>
                     <EventTrigger RoutedEvent="MouseEnter">
                         <BeginStoryboard>
@@ -108,7 +108,7 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition x:Name="SidebarColumn" Width="280"/>
+            <ColumnDefinition x:Name="SidebarColumn" Width="244"/>
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="*"/>
             <ColumnDefinition Width="Auto"/>
@@ -123,12 +123,26 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <Button Content="{DynamicResource Btn_NewChat}" 
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource Chat_Library}" Foreground="{StaticResource TextBrush}"
+                               FontSize="19" FontWeight="SemiBold" Margin="4,4,0,16"/>
+                    <Button Content="{DynamicResource Btn_NewChat}"
                         Style="{StaticResource PrimaryButton}"
                         Command="{Binding NewConversationCommand}"
                         Margin="0,0,0,12"/>
-
-                <ListBox Grid.Row="1" 
+                </StackPanel>
+                <TextBlock Grid.Row="1" Text="{DynamicResource Chat_Empty}" Foreground="{StaticResource TextMutedBrush}"
+                           TextWrapping="Wrap" Margin="12,18,12,0" TextAlignment="Center" Panel.ZIndex="1" IsHitTestVisible="False">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Conversations.Count}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <ListBox Grid.Row="1"
                          ItemsSource="{Binding Conversations}"
                          SelectedItem="{Binding SelectedConversation}"
                          Style="{StaticResource ModernListBox}"
@@ -136,7 +150,7 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <Grid>
-                                <TextBlock Text="{Binding Title}" 
+                                <TextBlock Text="{Binding Title}"
                                            TextTrimming="CharacterEllipsis"
                                            Foreground="{StaticResource TextBrush}"
                                            Visibility="{Binding IsEditing, Converter={StaticResource InverseBoolToVisConverter}}"
@@ -176,19 +190,19 @@
         </Border>
 
         <!-- Sidebar Toggle Button -->
-        <Border Grid.Column="1" 
-                Background="{StaticResource SurfaceLightBrush}" 
-                Width="24"
+        <Border Grid.Column="1"
+                Background="{StaticResource SurfaceLightBrush}"
+                Width="16"
                 Cursor="Hand"
                 MouseLeftButtonDown="ToggleSidebar_Click">
             <Grid>
                 <TextBlock x:Name="ToggleIcon"
-                           Text="◀" 
+                           Text="◀"
                            FontSize="12"
                            Foreground="{StaticResource TextMutedBrush}"
                            HorizontalAlignment="Center"
                            VerticalAlignment="Center"
-                           ToolTip="Ukryj/Pokaż konwersacje"/>
+                           ToolTip="{DynamicResource Chat_ShowHistory}"/>
             </Grid>
         </Border>
 
@@ -203,7 +217,7 @@
             </Grid.RowDefinitions>
 
             <!-- Search Bar -->
-            <Border Background="{StaticResource SurfaceBrush}" 
+            <Border Background="{StaticResource SurfaceBrush}"
                     Padding="12,8"
                     BorderThickness="0,0,0,1"
                     BorderBrush="{StaticResource SurfaceLightBrush}">
@@ -213,35 +227,47 @@
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    
-                    <TextBox Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
+
+                    <TextBox x:Name="HistorySearch" AutomationProperties.Name="{DynamicResource Chat_HistoryHint}"
+                             Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
                              Style="{StaticResource ModernTextBox}">
                         <TextBox.InputBindings>
                             <KeyBinding Key="Return" Command="{Binding SemanticSearchCommand}"/>
                             <KeyBinding Key="Escape" Command="{Binding CloseSearchCommand}"/>
                         </TextBox.InputBindings>
                     </TextBox>
-                    
-                    <Button Grid.Column="1" 
-                            Content="🔍 Search"
+
+                    <TextBlock Text="{DynamicResource Chat_HistoryHint}" VerticalAlignment="Center" Margin="14,0,0,0"
+                               IsHitTestVisible="False" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextMutedBrush}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Text, ElementName=HistorySearch}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <Button Grid.Column="1"
+                            Content="{DynamicResource Chat_SearchHistory}"
                             Style="{StaticResource SecondaryButton}"
                             Command="{Binding SemanticSearchCommand}"
                             IsEnabled="{Binding IsSearching, Converter={StaticResource InverseBoolConverter}}"
                             Padding="12,6"
                             Margin="8,0,0,0"/>
-                    
+
                     <!-- Embedding status -->
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="8,0,0,0">
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
                         <Button Command="{Binding GenerateEmbeddingsCommand}"
                                 IsEnabled="{Binding IsGeneratingEmbeddings, Converter={StaticResource InverseBoolConverter}}"
                                 Padding="8,6"
-                                ToolTip="Generate embeddings for messages">
+                                ToolTip="{DynamicResource Chat_IndexHint}">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
-                                    <Setter Property="Content" Value="⚡"/>
+                                    <Setter Property="Content" Value="{DynamicResource Chat_Index}"/>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsGeneratingEmbeddings}" Value="True">
-                                            <Setter Property="Content" Value="⏳"/>
+                                            <Setter Property="Content" Value="…"/>
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -268,19 +294,19 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    
+
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                        <TextBlock Text="🔍 Search Results" 
-                                   FontSize="18" 
+                        <TextBlock Text="🔍 Search Results"
+                                   FontSize="18"
                                    FontWeight="Bold"
                                    Foreground="{StaticResource TextBrush}"/>
-                        <Button Content="✕" 
+                        <Button Content="✕"
                                 Style="{StaticResource SecondaryButton}"
                                 Command="{Binding CloseSearchCommand}"
                                 Padding="8,4"
                                 Margin="12,0,0,0"/>
                     </StackPanel>
-                    
+
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding SearchResults}">
                             <ItemsControl.ItemTemplate>
@@ -297,7 +323,7 @@
                                                 <RowDefinition Height="Auto"/>
                                                 <RowDefinition Height="Auto"/>
                                             </Grid.RowDefinitions>
-                                            
+
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="{Binding ConversationTitle}"
                                                            FontWeight="SemiBold"
@@ -324,14 +350,14 @@
                                                     </TextBlock.Style>
                                                 </TextBlock>
                                             </StackPanel>
-                                            
+
                                             <TextBlock Grid.Row="1"
                                                        Text="{Binding MessageContent}"
                                                        TextWrapping="Wrap"
                                                        Foreground="{StaticResource TextBrush}"
                                                        FontSize="13"
                                                        Margin="0,6,0,0"/>
-                                            
+
                                             <TextBlock Grid.Row="2"
                                                        Text="{Binding CreatedAt, StringFormat='{}{0:g}'}"
                                                        Foreground="{StaticResource TextMutedBrush}"
@@ -347,18 +373,21 @@
             </Border>
 
             <!-- Messages -->
-            <ScrollViewer x:Name="MessagesScrollViewer" 
-                          Grid.Row="1" 
+            <ScrollViewer x:Name="MessagesScrollViewer"
+                          Grid.Row="1"
                           VerticalScrollBarVisibility="Auto"
                           Padding="16">
                 <Grid>
                     <!-- Welcome message when no messages -->
-                    <StackPanel VerticalAlignment="Center" 
+                    <StackPanel VerticalAlignment="Center"
                                 HorizontalAlignment="Center"
                                 Visibility="{Binding HasMessages, Converter={StaticResource InverseBoolToVisConverter}}">
-                        <TextBlock Text="💬" FontSize="48" HorizontalAlignment="Center" Margin="0,0,0,16"/>
-                        <TextBlock Text="{DynamicResource Chat_Welcome}" 
-                                   FontSize="20" 
+                        <Border Width="62" Height="62" CornerRadius="18" Background="#E5E7FF" Margin="0,0,0,18">
+                            <TextBlock Text="&#xE8BD;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="#5053C7"
+                                       FontSize="28" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="{DynamicResource Chat_Welcome}"
+                                   FontSize="20"
                                    FontWeight="SemiBold"
                                    Foreground="{StaticResource TextBrush}"
                                    HorizontalAlignment="Center"
@@ -369,7 +398,7 @@
                                    TextWrapping="Wrap"
                                    MaxWidth="400"/>
                     </StackPanel>
-                    
+
                     <ItemsControl ItemsSource="{Binding Messages}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -380,19 +409,38 @@
                 </Grid>
             </ScrollViewer>
 
-            <!-- Warning Message -->
-            <Border Grid.Row="2" 
+            <StackPanel Grid.Row="2">
+              <Border Background="#EEF0FF" Padding="12,8" Visibility="{Binding ShowTitle, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button Content="{DynamicResource Chat_ApplyTitle}" Command="{Binding ApplyTitleCommand}"
+                                Style="{StaticResource PrimaryButton}" Margin="4,0" Padding="12,6"
+                                Visibility="{Binding CanApplyTitle, Converter={StaticResource BoolToVis}}"/>
+                        <Button Content="{DynamicResource Chat_DismissTitle}" Command="{Binding DismissTitleCommand}"
+                                Style="{StaticResource SecondaryButton}" Padding="12,6"
+                                Visibility="{Binding CanApplyTitle, Converter={StaticResource BoolToVis}}"/>
+                        <Button Content="{DynamicResource Chat_UndoTitle}" Command="{Binding UndoTitleCommand}"
+                                Style="{StaticResource SecondaryButton}" Padding="12,6"
+                                Visibility="{Binding CanUndoTitle, Converter={StaticResource BoolToVis}}"/>
+                    </StackPanel>
+                    <TextBlock Foreground="#253764" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                        <Run Text="{DynamicResource Chat_AiTitle}"/> · <Run Text="{Binding TitleChange.Proposed, Mode=OneWay}"/>
+                    </TextBlock>
+                </DockPanel>
+              </Border>
+              <Border
                     Background="#FEF3C7"
                     Padding="12"
                     Visibility="{Binding HasWarning, Converter={StaticResource BoolToVis}}">
-                <TextBlock Text="{Binding WarningMessage}" 
+                <TextBlock Text="{Binding WarningMessage}"
                            Foreground="#92400E"
                            FontWeight="SemiBold"
                            TextWrapping="Wrap"/>
-            </Border>
+              </Border>
+            </StackPanel>
 
             <!-- Input Area -->
-            <Border Grid.Row="3" 
+            <Border Grid.Row="3"
                     Background="{StaticResource SurfaceBrush}"
                     Padding="16">
                 <Grid>
@@ -402,33 +450,35 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
-                    <TextBox Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}"
+                    <TextBox AutomationProperties.Name="{DynamicResource Chat_Prompt}"
+                             Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}"
                              Style="{StaticResource ModernTextBox}"
-                             AcceptsReturn="False"
+                             AcceptsReturn="True"
                              MaxHeight="120"
                              TextWrapping="Wrap"
                              VerticalScrollBarVisibility="Auto">
                         <TextBox.InputBindings>
                             <KeyBinding Key="Return" Command="{Binding SendMessageCommand}"/>
+                            <KeyBinding Key="Escape" Command="{Binding StopStreamingCommand}"/>
                         </TextBox.InputBindings>
                     </TextBox>
 
                     <!-- RAG Toggle -->
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
                         <CheckBox IsChecked="{Binding UseRag}"
-                                  Content="📚 RAG"
+                                  Content="RAG"
                                   Foreground="{StaticResource TextBrush}"
                                   VerticalAlignment="Center"
-                                  ToolTip="Włącz/wyłącz wyszukiwanie w bazie wiedzy"/>
+                                  ToolTip="{DynamicResource Chat_RagHint}"/>
                     </StackPanel>
 
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="8,0,0,0">
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
                         <Button Content="{DynamicResource Btn_Send}"
                                 Style="{StaticResource PrimaryButton}"
                                 Command="{Binding SendMessageCommand}"
                                 IsEnabled="{Binding IsStreaming, Converter={StaticResource InverseBoolConverter}}"
                                 Visibility="{Binding IsStreaming, Converter={StaticResource InverseBoolToVisConverter}}"/>
-                        
+
                         <Button Content="{DynamicResource Btn_Stop}"
                                 Style="{StaticResource SecondaryButton}"
                                 Command="{Binding StopStreamingCommand}"
@@ -438,7 +488,7 @@
             </Border>
 
             <!-- Status Bar -->
-            <Border Grid.Row="4" 
+            <Border Grid.Row="4"
                     Background="{StaticResource SurfaceBrush}"
                     Padding="16,8"
                     BorderThickness="0,1,0,0"
@@ -449,10 +499,10 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding StatusText}" 
+                        <TextBlock Text="{Binding StatusText}"
                                    Foreground="{StaticResource TextMutedBrush}"
                                    FontSize="12"/>
-                        <TextBlock Text="{Binding RagStatusText}" 
+                        <TextBlock Text="{Binding RagStatusText}"
                                    Foreground="{StaticResource PrimaryBrush}"
                                    FontSize="12"
                                    Margin="16,0,0,0"
@@ -486,7 +536,7 @@
         </Grid>
 
         <!-- RAG Debug Panel - Flight Recorder -->
-        <Border Grid.Column="3" 
+        <Border Grid.Column="3"
                 Background="{StaticResource SurfaceBrush}"
                 Width="420"
                 Visibility="{Binding ShowDebugPanel, Converter={StaticResource BoolToVis}}">
@@ -502,11 +552,11 @@
                     <Grid>
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="✈️ " FontSize="14"/>
-                            <TextBlock Text="{DynamicResource Debug_Title}" 
-                                       FontSize="14" 
+                            <TextBlock Text="{DynamicResource Debug_Title}"
+                                       FontSize="14"
                                        FontWeight="Bold"
                                        Foreground="{StaticResource TextBrush}"/>
-                            <TextBlock Text=" (Flight Recorder)" 
+                            <TextBlock Text=" (Flight Recorder)"
                                        FontSize="11"
                                        Foreground="{StaticResource TextMutedBrush}"
                                        VerticalAlignment="Center"
@@ -520,7 +570,7 @@
                                       Padding="6,2"
                                       FontSize="11"
                                       Margin="0,0,8,0"/>
-                            <Button Content="✕" 
+                            <Button Content="✕"
                                     Style="{StaticResource SecondaryButton}"
                                     Command="{Binding ToggleDebugPanelCommand}"
                                     Padding="6,2"/>
@@ -538,16 +588,16 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        
+
                         <!-- Total Time -->
                         <Border Background="{StaticResource SurfaceLightBrush}" CornerRadius="6" Padding="8,6" Margin="0,0,4,0">
                             <StackPanel HorizontalAlignment="Center">
-                                <TextBlock Text="{Binding LastRagTrace.TotalTimeMs, StringFormat={}{0}ms}" 
+                                <TextBlock Text="{Binding LastRagTrace.TotalTimeMs, StringFormat={}{0}ms}"
                                            FontSize="16" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}" HorizontalAlignment="Center"/>
                                 <TextBlock Text="{DynamicResource Debug_TotalTime}" FontSize="9" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center"/>
                             </StackPanel>
                         </Border>
-                        
+
                         <!-- TopK / Selected -->
                         <Border Grid.Column="1" Background="{StaticResource SurfaceLightBrush}" CornerRadius="6" Padding="8,6" Margin="2,0">
                             <StackPanel HorizontalAlignment="Center">
@@ -559,20 +609,20 @@
                                 <TextBlock Text="{DynamicResource Debug_Sources}" FontSize="9" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center"/>
                             </StackPanel>
                         </Border>
-                        
+
                         <!-- Vec Matches -->
                         <Border Grid.Column="2" Background="{StaticResource SurfaceLightBrush}" CornerRadius="6" Padding="8,6" Margin="2,0">
                             <StackPanel HorizontalAlignment="Center">
-                                <TextBlock Text="{Binding LastRetrievalResult.Metrics.VectorMatches}" 
+                                <TextBlock Text="{Binding LastRetrievalResult.Metrics.VectorMatches}"
                                            FontSize="16" FontWeight="Bold" Foreground="#10B981" HorizontalAlignment="Center"/>
                                 <TextBlock Text="Vec" FontSize="9" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center"/>
                             </StackPanel>
                         </Border>
-                        
+
                         <!-- KW Matches -->
                         <Border Grid.Column="3" Background="{StaticResource SurfaceLightBrush}" CornerRadius="6" Padding="8,6" Margin="4,0,0,0">
                             <StackPanel HorizontalAlignment="Center">
-                                <TextBlock Text="{Binding LastRetrievalResult.Metrics.KeywordMatches}" 
+                                <TextBlock Text="{Binding LastRetrievalResult.Metrics.KeywordMatches}"
                                            FontSize="16" FontWeight="Bold" Foreground="#F59E0B" HorizontalAlignment="Center"/>
                                 <TextBlock Text="KW" FontSize="9" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center"/>
                             </StackPanel>
@@ -581,7 +631,7 @@
                 </Border>
 
                 <!-- TabControl -->
-                <TabControl Grid.Row="2" 
+                <TabControl Grid.Row="2"
                             SelectedIndex="{Binding SelectedDebugTab}"
                             Background="Transparent"
                             BorderThickness="0"
@@ -612,7 +662,7 @@
                             </Setter>
                         </Style>
                     </TabControl.Resources>
-                    
+
                     <!-- Tab: Sources (Selected chunks) -->
                     <TabItem Header="📄 Sources">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12,8">
@@ -659,7 +709,7 @@
                             </ItemsControl>
                         </ScrollViewer>
                     </TabItem>
-                    
+
                     <!-- Tab: Candidates (All evaluated) -->
                     <TabItem Header="📊 Candidates">
                         <Grid>
@@ -667,7 +717,7 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
-                            
+
                             <!-- Formula -->
                             <Border Background="{StaticResource SurfaceLightBrush}" Padding="8,4" Margin="12,8,12,4">
                                 <TextBlock FontSize="10" Foreground="{StaticResource TextMutedBrush}">
@@ -675,7 +725,7 @@
                                     <Run Text="{Binding LastRagTrace.FusionFormula, Mode=OneWay, FallbackValue='RRF(k=60)'}"/>
                                 </TextBlock>
                             </Border>
-                            
+
                             <!-- Candidates Table -->
                             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Padding="12,4">
                                 <ItemsControl ItemsSource="{Binding AllCandidates}">
@@ -717,7 +767,7 @@
                             </ScrollViewer>
                         </Grid>
                     </TabItem>
-                    
+
                     <!-- Tab: Timings -->
                     <TabItem Header="⏱️ Timings">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12,8">
@@ -741,7 +791,7 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                
+
                                 <!-- Total -->
                                 <Border BorderThickness="0,1,0,0" BorderBrush="{StaticResource SurfaceLightBrush}" Margin="0,8,0,0" Padding="0,8,0,0">
                                     <Grid>

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Core/WPFLLM.Core.csproj" />
+    <Reference Include="Kombajn.Testing" HintPath="$(KOMBAJN_TESTING_DLL)" Private="true" />
+  </ItemGroup>
+  <Target Name="RequireOperatorSdk" BeforeTargets="ResolveReferences" Condition="!Exists('$(KOMBAJN_TESTING_DLL)')">
+    <Error Text="This optional operator check needs the Kombajn.Testing SDK. Use scripts/qa/kombajn.sh." />
+  </Target>
+</Project>

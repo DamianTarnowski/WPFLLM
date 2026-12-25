@@ -50,7 +50,7 @@ public class ExportService : IExportService
             sb.AppendLine();
         }
 
-        _logger.LogInfo($"Exported conversation '{conversation.Title}' to Markdown ({messages.Count} messages)");
+        _logger.LogInfo($"Exported {messages.Count} messages to Markdown.");
         return Task.FromResult(sb.ToString());
     }
 
@@ -75,7 +75,7 @@ public class ExportService : IExportService
         };
 
         var json = JsonSerializer.Serialize(export, JsonOptions);
-        _logger.LogInfo($"Exported conversation '{conversation.Title}' to JSON ({messages.Count} messages)");
+        _logger.LogInfo($"Exported {messages.Count} messages to JSON.");
         return Task.FromResult(json);
     }
 
@@ -89,7 +89,7 @@ public class ExportService : IExportService
         };
 
         await File.WriteAllTextAsync(filePath, content, Encoding.UTF8);
-        _logger.LogInfo($"Saved conversation export to: {filePath}");
+        _logger.LogInfo("Saved conversation export.");
     }
 
     public async Task<(Conversation conversation, List<ChatMessage> messages)> ImportFromJsonAsync(string filePath)
@@ -119,7 +119,7 @@ public class ExportService : IExportService
             CreatedAt = m.CreatedAt
         }).ToList();
 
-        _logger.LogInfo($"Imported conversation '{conversation.Title}' ({messages.Count} messages)");
+        _logger.LogInfo($"Imported {messages.Count} messages.");
         return Task.FromResult((conversation, messages));
     }
 }

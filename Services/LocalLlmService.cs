@@ -1,111 +1,143 @@
-using System.IO;
-using System.Net.Http;
 using System.Runtime.CompilerServices;
 using Microsoft.ML.OnnxRuntimeGenAI;
 using WPFLLM.Models;
 
 namespace WPFLLM.Services;
 
-public class LocalLlmService : ILocalLlmService, IDisposable
+public sealed class LocalLlmService(IModelDownloadService downloads) : ILocalLlmService, IDisposable
 {
-    private readonly HttpClient _httpClient;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly CancellationTokenSource _lifetime = new();
+    private OgaHandle? _handle;
     private Model? _model;
     private Tokenizer? _tokenizer;
-    private string? _currentModelId;
-    private bool _disposed;
+    private volatile string? _currentModelId;
+    private volatile bool _disposed;
 
-    public LocalLlmService(HttpClient httpClient) => _httpClient = httpClient;
-    public Task<bool> IsAvailableAsync() => Task.FromResult(_model != null && _tokenizer != null);
+    public Task<bool> IsAvailableAsync() => Task.FromResult(_currentModelId is not null);
+    public Task<bool> IsModelDownloadedAsync(string modelId) =>
+        LocalLlmModels.Available.ContainsKey(modelId) ? downloads.IsModelDownloadedAsync(modelId) : Task.FromResult(false);
 
-    public Task<bool> IsModelDownloadedAsync(string modelId)
+    public async Task InitializeAsync(string modelId, CancellationToken ct = default)
     {
-        if (!LocalLlmModels.Available.TryGetValue(modelId, out var info)) return Task.FromResult(false);
-        var path = LocalLlmModels.GetModelPath(modelId);
-        if (!Directory.Exists(path)) return Task.FromResult(false);
-        return Task.FromResult(info.RequiredFiles.All(f => File.Exists(Path.Combine(path, f))));
-    }
-
-    public async Task InitializeAsync(string modelId)
-    {
-        if (_currentModelId == modelId && _model != null) return;
-        DisposeModel();
-        if (!await IsModelDownloadedAsync(modelId)) throw new InvalidOperationException("Model not downloaded");
-        var modelPath = LocalLlmModels.GetModelPath(modelId);
-        _model = new Model(modelPath);
-        _tokenizer = new Tokenizer(_model);
-        _currentModelId = modelId;
-    }
-
-    public async IAsyncEnumerable<string> GenerateStreamAsync(string prompt, string? systemPrompt = null, [EnumeratorCancellation] CancellationToken ct = default)
-    {
-        if (_model == null || _tokenizer == null) throw new InvalidOperationException("Not initialized");
-        var fullPrompt = FormatPhi3Prompt(prompt, systemPrompt ?? "You are a helpful assistant.");
-        using var inputSequences = _tokenizer.Encode(fullPrompt);
-        using var genParams = new GeneratorParams(_model);
-        genParams.SetSearchOption("max_length", 2048);
-        genParams.SetSearchOption("temperature", 0.7);
-        genParams.SetSearchOption("top_p", 0.9);
-        genParams.SetSearchOption("repetition_penalty", 1.1);
-        using var generator = new Generator(_model, genParams);
-        generator.AppendTokenSequences(inputSequences);
-        using var stream = _tokenizer.CreateStream();
-        while (!generator.IsDone())
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(ct, _lifetime.Token);
+        ct = request.Token;
+        if (!LocalLlmModels.Available.ContainsKey(modelId)) throw new ArgumentException("Unknown chat model.");
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
         {
-            ct.ThrowIfCancellationRequested();
-            generator.GenerateNextToken();
-            var newTokens = generator.GetNextTokens();
-            if (newTokens.Length > 0)
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_currentModelId == modelId) return;
+            var directory = await ModelDownloadService.VerifiedDirectoryAsync(modelId, ct).ConfigureAwait(false);
+            await Task.Run(() =>
             {
-                var text = stream.Decode(newTokens[0]);
+                _handle ??= new OgaHandle();
+                using var config = new Config(directory);
+                config.Overlay("""
+                    {"model":{"decoder":{"session_options":{"intra_op_num_threads":4,"inter_op_num_threads":1}}}}
+                    """);
+                var model = new Model(config);
+                Tokenizer tokenizer;
+                try
+                {
+                    ct.ThrowIfCancellationRequested();
+                    tokenizer = new Tokenizer(model);
+                }
+                catch { model.Dispose(); throw; }
+                _tokenizer?.Dispose();
+                _model?.Dispose();
+                _model = model;
+                _tokenizer = tokenizer;
+                _currentModelId = modelId;
+            }, ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+        }
+        finally { Release(); }
+    }
+
+    public async IAsyncEnumerable<string> GenerateStreamAsync(string prompt, string? systemPrompt = null,
+        [EnumeratorCancellation] CancellationToken ct = default, int maxNewTokens = 512)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(ct, _lifetime.Token);
+        ct = request.Token;
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_model is null || _tokenizer is null || _currentModelId is null)
+                throw new InvalidOperationException("Load the local chat model first.");
+            var limit = LocalLlmModels.Available[_currentModelId].ContextLength;
+            var system = systemPrompt ?? "You are a helpful assistant.";
+            var fullPrompt = $"<|system|>\n{system}<|end|>\n<|user|>\n{prompt}<|end|>\n<|assistant|>\n";
+            using var input = _tokenizer.Encode(fullPrompt);
+            var promptLength = input[0].Length;
+            if (promptLength >= limit)
+                throw new InvalidOperationException("This chat is too long for the local model. Start a new conversation or reduce the evidence budget.");
+
+            using var options = new GeneratorParams(_model);
+            options.SetSearchOption("max_length", Math.Min(limit, promptLength + Math.Clamp(maxNewTokens, 1, limit)));
+            options.SetSearchOption("repetition_penalty", 1.1);
+            using var generator = new Generator(_model, options);
+            using var stream = _tokenizer.CreateStream();
+            await Task.Run(() => generator.AppendTokenSequences(input), ct).ConfigureAwait(false);
+            while (true)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (generator.IsDone()) break;
+                // Each MoveNext can resume on the WPF dispatcher after a yield.
+                await Task.Run(generator.GenerateNextToken, ct).ConfigureAwait(false);
+                ct.ThrowIfCancellationRequested();
+                var tokens = generator.GetNextTokens();
+                if (tokens.Length == 0) continue;
+                var text = stream.Decode(tokens[0]);
                 if (!string.IsNullOrEmpty(text)) yield return text;
             }
-            await Task.Yield();
         }
+        finally { Release(); }
     }
 
-    private static string FormatPhi3Prompt(string user, string system)
+    public Task DownloadModelAsync(string modelId, IProgress<(long downloaded, long total, string status)>? progress = null,
+        CancellationToken ct = default)
     {
-        var nl = "\n";
-        return "<|system|>" + nl + system + "<|end|>" + nl + "<|user|>" + nl + user + "<|end|>" + nl + "<|assistant|>" + nl;
+        if (!LocalLlmModels.Available.ContainsKey(modelId)) throw new ArgumentException("Unknown chat model.");
+        return downloads.DownloadModelAsync(modelId, progress is null ? null : new DownloadProgress(progress), ct);
     }
 
-    public async Task DownloadModelAsync(string modelId, IProgress<(long downloaded, long total, string status)>? progress = null, CancellationToken ct = default)
+    private sealed class DownloadProgress(IProgress<(long, long, string)> output) : IProgress<ModelDownloadProgress>
     {
-        if (!LocalLlmModels.Available.TryGetValue(modelId, out var info)) throw new ArgumentException("Unknown model");
-        var modelPath = LocalLlmModels.GetModelPath(modelId);
-        Directory.CreateDirectory(modelPath);
-        var baseUrl = "https://huggingface.co/" + info.HuggingFaceRepo + "/resolve/main/cpu_and_mobile/cpu-int4-rtn-block-32-acc-level-4/";
-        foreach (var file in info.RequiredFiles)
+        public void Report(ModelDownloadProgress value) =>
+            output.Report((value.BytesDownloaded, value.TotalBytes, value.Status));
+    }
+
+    private void Release()
+    {
+        // A consumer may still be between tokens when the window closes.
+        _gate.Release();
+        if (_disposed) DisposeIfIdle();
+    }
+
+    private void DisposeIfIdle()
+    {
+        if (!_gate.Wait(0)) return;
+        try
         {
-            var filePath = Path.Combine(modelPath, file);
-            if (File.Exists(filePath)) continue;
-            progress?.Report((0, 0, "Downloading: " + file));
-            using var response = await _httpClient.GetAsync(baseUrl + file, HttpCompletionOption.ResponseHeadersRead, ct);
-            response.EnsureSuccessStatusCode();
-            var total = response.Content.Headers.ContentLength ?? 0;
-            await using var stream = await response.Content.ReadAsStreamAsync(ct);
-            await using var fs = File.Create(filePath);
-            var buffer = new byte[81920];
-            long dl = 0; int r;
-            while ((r = await stream.ReadAsync(buffer, ct)) > 0) { await fs.WriteAsync(buffer.AsMemory(0, r), ct); dl += r; progress?.Report((dl, total, file)); }
+            _currentModelId = null;
+            _tokenizer?.Dispose();
+            _tokenizer = null;
+            _model?.Dispose();
+            _model = null;
+            _handle?.Dispose();
+            _handle = null;
         }
-        progress?.Report((0, 0, "Done!"));
-    }
-
-    private void DisposeModel()
-    {
-        _tokenizer?.Dispose();
-        _model?.Dispose();
-        _tokenizer = null;
-        _model = null;
-        _currentModelId = null;
+        finally { _gate.Release(); }
     }
 
     public void Dispose()
     {
-        if (_disposed) return;
-        DisposeModel();
         _disposed = true;
-        GC.SuppressFinalize(this);
+        _lifetime.Cancel();
+        DisposeIfIdle();
     }
 }

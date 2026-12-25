@@ -1,384 +1,49 @@
-# 🏗 Architecture Documentation
+# How a citation reaches the composer
 
-> **Version**: 1.0.0 | **Last Updated**: January 2026
+[Guide](GUIDE.md) · [Server connection](MEMORY.md) · [Verification](TESTING.md)
 
-## Table of Contents
+A result is useful when someone can inspect its source, understand its size and tell when it is stale. WPFLLM separates retrieval, excerpt selection and verification. Each step also runs outside the Windows UI.
 
-- [Overview](#overview)
-- [Layer Diagram](#layer-diagram)
-- [Key Components](#key-components)
-- [Data Flow](#data-flow)
-- [Dependency Injection](#dependency-injection)
-- [Database Schema](#database-schema)
-- [Security Architecture](#security-architecture)
-- [External Dependencies](#external-dependencies)
+| Component | Responsibility |
+| --- | --- |
+| [WPFLLM](../WPFLLM.csproj) | Windows x64 shell, WPF bindings, localization and the application lifetime. |
+| [WPFLLM.Core](../Core/WPFLLM.Core.csproj) | Shared model and service sources. SQLite storage, retrieval, model lifetimes and provider routing. |
+| [SourceLookup](../Services/SourceLookup.cs) | Local search and the read-only LLM Memory client. |
+| [PassageWindow](../Services/PassageWindow.cs) | Select and expand whole lines within a serialized byte budget. |
+| [SourcesViewModel](../ViewModels/SourcesViewModel.cs) | Selection, preview, recheck, clipboard and draft handoff. |
+| [Ziarno routing](../Services/ModelRouting.cs) | Named tasks for chat, analysis, conversation titles and library vectors. |
+| [Integration tests](../WPFLLM.Tests/Integration) | Real SQLite, optional disposable Memory server and live provider tests. |
 
----
+## Storage and retrieval
 
-## Overview
+Import extracts readable text, normalizes whitespace and splits the result into chunks of up to 1,500 UTF-16 code units, with up to 200 units of overlap. The original file stays in place. SQLite stores its name, extracted text and chunks. Document and chunk inserts share a transaction.
 
-WPFLLM follows a clean **MVVM (Model-View-ViewModel)** architecture with **Dependency Injection** for loose coupling and testability. The application is designed with an **offline-first** philosophy, ensuring all core features work without network connectivity.
+FTS5 uses an external content table. An upgrade from the older schema builds the missing index once and installs insert, update and delete triggers. A lookup requires the parent document to exist. The client can therefore reject an orphan in an old database without deleting any data.
 
-## Layer Diagram
+**Sources** uses the SQLite keyword index or an explicit text-mode request to LLM Memory. **Chat** can retrieve from the local library with keywords, vectors or reciprocal rank fusion. Each enabled list contributes its weight divided by `k + rank`, counting ranks from one. Vectors below the similarity threshold contribute zero. A query embedding is requested only when the chosen index has comparable vectors and a positive vector weight. [RagService](../Services/RagService.cs) records the candidates, scores, timing and selection.
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                        VIEWS (XAML)                         │
-│   MainWindow │ ChatView │ RagView │ SettingsView │ etc.    │
-└─────────────────────────┬───────────────────────────────────┘
-                          │ Data Binding
-┌─────────────────────────▼───────────────────────────────────┐
-│                      VIEWMODELS                              │
-│   MainViewModel │ ChatViewModel │ RagViewModel │ etc.       │
-│   - ObservableObject (CommunityToolkit.Mvvm)                │
-│   - RelayCommand for actions                                 │
-└─────────────────────────┬───────────────────────────────────┘
-                          │ Dependency Injection
-┌─────────────────────────▼───────────────────────────────────┐
-│                       SERVICES                               │
-│   ┌─────────────┐ ┌─────────────┐ ┌──────────────────┐      │
-│   │ ChatService │ │  LlmService │ │    RagService    │      │
-│   └─────────────┘ └─────────────┘ └──────────────────┘      │
-│   ┌─────────────────────┐ ┌─────────────────────────┐       │
-│   │ LocalEmbeddingService│ │  ModelDownloadService  │       │
-│   └─────────────────────┘ └─────────────────────────┘       │
-└─────────────────────────┬───────────────────────────────────┘
-                          │
-┌─────────────────────────▼───────────────────────────────────┐
-│                        MODELS                                │
-│   AppSettings │ Conversation │ Message │ Document │ etc.    │
-└─────────────────────────┬───────────────────────────────────┘
-                          │
-┌─────────────────────────▼───────────────────────────────────┐
-│                    DATA STORAGE                              │
-│   SQLite (Dapper) │ Local Files │ ONNX Models               │
-└─────────────────────────────────────────────────────────────┘
-```
+## Evidence window
 
-## Key Components
+This is an application of the [DREAMS-inspired work in LLM Memory](https://github.com/DamianTarnowski/llm-memory/blob/main/docs/EVIDENCE.md). The desktop implementation adapts the server's note window to document and chunk IDs. Its behavior can be checked with [small, executable cases](../WPFLLM.Tests/Unit/PassageWindowTests.cs).
 
-### Services
+1. Remove duplicate chunk IDs and blank content. Preserve ranking. The shortlist may be longer than the requested result count.
+2. Reserve space for the actual UTF-8 JSON envelope, separators, escaped text, source name, identifiers and offsets.
+3. Prefer a complete line with the query phrase, then a line matching individual terms. If a candidate will not fit, continue looking. A semantic hit without a literal match is usable when its complete chunk fits.
+4. Give other sources space before spending unused bytes on the next nonblank line, the preceding line and finally the full chunk. Re-serialize after each expansion.
+5. Return the selected passages and omitted count. When no whole passage can fit, return `budget_too_small`. An empty index or an unmatched search returns `no_matches`.
 
-#### `LlmService`
-Handles communication with OpenAI-compatible APIs.
+The range `[start, end)` is relative to stored text. The limit covers the evidence object. The complete model request and the expanded source preview can be larger. A passage can end at a chunk boundary. Adjacent lines and the original document may change how it should be interpreted.
 
-```csharp
-public interface ILlmService
-{
-    IAsyncEnumerable<string> StreamChatAsync(
-        List<Message> messages, 
-        CancellationToken ct);
-    
-    Task<float[]> GetEmbeddingAsync(string text);
-}
-```
+## Rechecking a selection
 
-**Features:**
-- Streaming responses using `IAsyncEnumerable`
-- Configurable API endpoint and model
-- Embedding generation (API or local)
-- Error handling and retry logic
+A [source card](../Models/SourceCard.cs) identifies either a local chunk or a project note. A local check re-reads the document name, IDs, index, length and range. A server check calls the verification endpoint and reads the active note. It rechecks the connection between requests. The in-memory session marker changes when the key or enabled state changes. It is absent from exported citations and stored settings.
 
-#### `RagService`
-Implements Retrieval Augmented Generation pipeline with full debug tracing.
+The view cancels previous previews and ignores late replies when the selection changes. Switching to a network source clears the local query. Copying and composing both require a fresh successful check. Pasting an existing citation into another document creates an ordinary text copy that will not update automatically.
 
-```csharp
-public interface IRagService
-{
-    Task<RetrievalResult> RetrieveAsync(
-        string query, 
-        int topK = 5,
-        double minSimilarity = 0.7,
-        RetrievalMode mode = RetrievalMode.Hybrid);
-    
-    Task<(RetrievalResult Result, RagTrace Trace)> RetrieveWithTraceAsync(
-        string query, ...);
-}
-```
+## Model lifetime and writes
 
-**Features:**
-- Document chunking with overlap
-- **Hybrid retrieval**: Vector + FTS5 keyword search
-- **RRF fusion**: Reciprocal Rank Fusion (k=60)
-- Full pipeline tracing with `RagTrace`
-- Configurable chunk size and overlap
+[EmbeddingIndex](../Services/EmbeddingIndex.cs) tags vectors with a model-specific identity. [LlmService](../Services/LlmService.cs) leases a configured router until all in-flight calls finish. Local model services serialize access and move native work off the dispatcher. A local failure does not enable a remote route.
 
-#### `RagTrace` (Flight Recorder)
-Captures complete debug information for each RAG query:
+Optional AI titles use **Suggest** or **AutoExecute**. Each decision and title update runs in the same SQLite transaction. The current action ID and existing title must match. A later manual rename wins. A successful undo appends an event and restores the earlier title. The [title log](../Services/DatabaseService.Titles.cs) contains titles and decisions, without the underlying prompts or replies.
 
-```csharp
-public sealed class RagTrace
-{
-    public string Query { get; init; }
-    public List<RagChunkCandidate> Candidates { get; }  // All evaluated
-    public List<RagTiming> Timings { get; }             // Pipeline steps
-    public RagTokenBreakdown? Tokens { get; set; }      // Token analysis
-    public string FusionFormula { get; set; }           // "RRF(k=60)"
-    public long TotalTimeMs => Timings.Sum(t => t.ElapsedMs);
-}
-```
-
-**Timing measurement with extensions:**
-```csharp
-// Automatic timing capture
-var embedding = await trace.MeasureAsync("EmbedQuery", 
-    () => _llmService.GetEmbeddingAsync(query));
-```
-
-**What gets traced:**
-| Step | Description |
-|------|-------------|
-| EmbedQuery | Query embedding generation time |
-| LoadChunks | Database chunk loading |
-| VectorSearch | Cosine similarity computation |
-| KeywordSearch | FTS5 full-text search |
-| Merge+Rerank | RRF fusion and sorting |
-| BuildTrace | Debug info construction |
-
-#### `LocalEmbeddingService`
-Runs ONNX embedding models locally with Rust FFI tokenizer.
-
-```csharp
-public interface ILocalEmbeddingService
-{
-    Task InitializeAsync(string modelId);
-    Task<float[]> GetEmbeddingAsync(string text);
-    Task<float[]> GetEmbeddingAsync(string text, bool isQuery);
-    Task<bool> IsAvailableAsync();
-    int GetDimensions();
-}
-```
-
-**Features:**
-- Lazy model loading
-- Thread-safe initialization
-- E5 prefix handling (query:/passage:)
-- **Rust HuggingFace tokenizer** (add_special_tokens=true)
-- Mean pooling + L2 normalization
-- Memory-efficient inference
-
-#### `RustTokenizer`
-Native Rust FFI wrapper for HuggingFace tokenizers library.
-
-```csharp
-public static class RustTokenizer
-{
-    public static bool Initialize(string tokenizerPath);
-    public static int[] Encode(string text, int maxLength = 512);
-    public static bool IsInitialized { get; }
-}
-```
-
-**Why Rust?**
-- .NET tokenizer libraries don't support `add_special_tokens=true`
-- Without special tokens (`<s>`, `</s>`), E5 embeddings have poor discrimination
-- Rust tokenizer improved GAP from **0.7% to 14.5%** (20x better!)
-
-#### `ModelDownloadService`
-Manages model downloads from HuggingFace.
-
-```csharp
-public interface IModelDownloadService
-{
-    Task DownloadModelAsync(
-        string modelId, 
-        IProgress<ModelDownloadProgress> progress,
-        CancellationToken ct);
-    
-    Task<bool> IsModelDownloadedAsync(string modelId);
-    Task<ModelDownloadStatus> GetDownloadStatusAsync(string modelId);
-}
-```
-
-**Features:**
-- Resumable downloads
-- Progress tracking
-- Partial download detection
-- Cancellation support
-
-### ViewModels
-
-All ViewModels inherit from `ObservableObject` and use `[RelayCommand]` attributes:
-
-```csharp
-public partial class ChatViewModel : ObservableObject
-{
-    [ObservableProperty]
-    private string _userInput = "";
-    
-    [RelayCommand]
-    private async Task SendMessageAsync()
-    {
-        // Implementation
-    }
-}
-```
-
-### Data Flow
-
-```
-User Input → ViewModel Command → Service Call → Data Update → UI Binding
-```
-
-## Dependency Injection
-
-Configured in `App.xaml.cs`:
-
-```csharp
-private static void ConfigureServices(IServiceCollection services)
-{
-    // Core services
-    services.AddSingleton<IDatabaseService, DatabaseService>();
-    services.AddSingleton<ISettingsService, SettingsService>();
-    
-    // LLM services
-    services.AddSingleton<ILlmService, LlmService>();
-    services.AddSingleton<IChatService, ChatService>();
-    
-    // RAG services
-    services.AddSingleton<IRagService, RagService>();
-    
-    // Local embedding services
-    services.AddSingleton<ILocalEmbeddingService, LocalEmbeddingService>();
-    services.AddSingleton<IModelDownloadService, ModelDownloadService>();
-    
-    // HTTP client
-    services.AddHttpClient();
-    
-    // ViewModels
-    services.AddTransient<MainViewModel>();
-    services.AddTransient<ChatViewModel>();
-    services.AddTransient<RagViewModel>();
-    services.AddTransient<SettingsViewModel>();
-    services.AddTransient<EmbeddingsViewModel>();
-}
-```
-
-## Database Schema
-
-```sql
--- Conversations table
-CREATE TABLE Conversations (
-    Id TEXT PRIMARY KEY,
-    Title TEXT,
-    CreatedAt TEXT,
-    UpdatedAt TEXT
-);
-
--- Messages table
-CREATE TABLE Messages (
-    Id TEXT PRIMARY KEY,
-    ConversationId TEXT,
-    Role TEXT,
-    Content TEXT,
-    CreatedAt TEXT,
-    FOREIGN KEY (ConversationId) REFERENCES Conversations(Id)
-);
-
--- Documents table
-CREATE TABLE Documents (
-    Id TEXT PRIMARY KEY,
-    FileName TEXT,
-    Content TEXT,
-    ChunkIndex INTEGER,
-    Embedding BLOB,
-    CreatedAt TEXT
-);
-
--- Settings table
-CREATE TABLE Settings (
-    Key TEXT PRIMARY KEY,
-    Value TEXT
-);
-```
-
----
-
-## Security Architecture
-
-WPFLLM implements enterprise-grade security with defense in depth:
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    Security Layers                           │
-├─────────────────────────────────────────────────────────────┤
-│  ┌─────────────────────────────────────────────────────┐    │
-│  │                 Application Layer                    │    │
-│  │   - Input validation                                 │    │
-│  │   - Secure API key handling                          │    │
-│  │   - No hardcoded secrets                             │    │
-│  └─────────────────────────────────────────────────────┘    │
-│  ┌─────────────────────────────────────────────────────┐    │
-│  │                 Encryption Layer                     │    │
-│  │   - AES-256-GCM for data encryption                  │    │
-│  │   - Random nonces per encryption                     │    │
-│  │   - Authenticated encryption (integrity)             │    │
-│  └─────────────────────────────────────────────────────┘    │
-│  ┌─────────────────────────────────────────────────────┐    │
-│  │                 Key Management                       │    │
-│  │   - DPAPI for master key protection                  │    │
-│  │   - User-scoped key storage                          │    │
-│  │   - Automatic key generation                         │    │
-│  └─────────────────────────────────────────────────────┘    │
-│  ┌─────────────────────────────────────────────────────┐    │
-│  │                 Storage Layer                        │    │
-│  │   - Encrypted SQLite database                        │    │
-│  │   - Local file system only                           │    │
-│  │   - No cloud sync                                    │    │
-│  └─────────────────────────────────────────────────────┘    │
-└─────────────────────────────────────────────────────────────┘
-```
-
-### Key Security Features
-
-| Feature | Implementation |
-|---------|---------------|
-| **Encryption at Rest** | AES-256-GCM with 96-bit nonces |
-| **Key Protection** | Windows DPAPI (user-scoped) |
-| **API Key Storage** | Encrypted in database |
-| **Offline Mode** | Full functionality without network |
-| **Zero Telemetry** | No data sent to external services |
-| **Network Transparency** | Call counter in status bar |
-
----
-
-## External Dependencies
-
-| Package | Version | Purpose |
-|---------|---------|---------|
-| CommunityToolkit.Mvvm | 8.x | MVVM framework |
-| Microsoft.Extensions.DependencyInjection | 9.x | DI container |
-| Microsoft.Data.Sqlite | 9.x | SQLite provider |
-| Dapper | 2.x | Micro-ORM |
-| Microsoft.ML.OnnxRuntime | 1.21.0 | ONNX inference |
-| FluentAssertions | 8.x | Test assertions |
-| NSubstitute | 5.x | Mocking framework |
-| **hf_tokenizer.dll** | Custom | Rust tokenizer (HuggingFace) |
-
----
-
-## Future Improvements
-
-### Planned Features
-
-- [ ] Plugin system for custom tools
-- [ ] Voice input/output (Whisper integration)
-- [ ] Image understanding (GPT-4V, Claude Vision)
-- [ ] Conversation export/import (JSON, Markdown)
-- [ ] Custom themes and UI customization
-- [ ] Additional languages (DE, FR, ES)
-
-### Technical Debt
-
-- [ ] Migrate to source generators for DI
-- [ ] Add OpenTelemetry instrumentation
-- [ ] Implement connection pooling for SQLite
-- [ ] Add health check endpoints
-
----
-
-## Related Documentation
-
-- [Embeddings System](EMBEDDINGS.md) - Local embedding models and Rust tokenizer
-- [Contributing](../CONTRIBUTING.md) - How to contribute to the project
-- [Changelog](../CHANGELOG.md) - Version history and release notes
+The demo selects a temporary profile before services are constructed. The example library has separate English and Polish stores and never writes example documents into the regular profile.

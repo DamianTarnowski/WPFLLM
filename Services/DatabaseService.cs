@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Data.Sqlite;
 using System.IO;
 using System.Text.Json;
@@ -5,18 +6,21 @@ using WPFLLM.Models;
 
 namespace WPFLLM.Services;
 
-public class DatabaseService : IDatabaseService
+public partial class DatabaseService : IDatabaseService
 {
     private readonly string _connectionString;
-    private readonly string _dbPath;
+    public DatabaseService() : this(Path.Combine(ProfilePaths.Root, "wpfllm.db")) { }
 
-    public DatabaseService()
+    public DatabaseService(string path)
     {
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var appFolder = Path.Combine(appData, "WPFLLM");
-        Directory.CreateDirectory(appFolder);
-        _dbPath = Path.Combine(appFolder, "wpfllm.db");
-        _connectionString = $"Data Source={_dbPath}";
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        _connectionString = new SqliteConnectionStringBuilder
+        {
+            DataSource = path,
+            ForeignKeys = true,
+            Pooling = false,
+            DefaultTimeout = 8,
+        }.ToString();
     }
 
     private SqliteConnection CreateConnection()
@@ -38,6 +42,17 @@ public class DatabaseService : IDatabaseService
                 CreatedAt TEXT NOT NULL,
                 UpdatedAt TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS TitleLog (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ConversationId INTEGER NOT NULL REFERENCES Conversations(Id) ON DELETE CASCADE,
+                Previous TEXT NOT NULL,
+                Proposed TEXT NOT NULL,
+                Mode TEXT NOT NULL,
+                Step TEXT NOT NULL,
+                CreatedAt TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS IX_TitleLog_Conversation ON TitleLog(ConversationId, Id);
 
             CREATE TABLE IF NOT EXISTS Messages (
                 Id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -102,20 +117,44 @@ public class DatabaseService : IDatabaseService
         
         await command.ExecuteNonQueryAsync();
 
-        // Migration: Add Embedding column if not exists
-        var alterCommand = connection.CreateCommand();
-        alterCommand.CommandText = "ALTER TABLE Messages ADD COLUMN Embedding TEXT";
-        try { await alterCommand.ExecuteNonQueryAsync(); } catch { /* Column already exists */ }
+        using var migration = connection.BeginTransaction();
+        command.Transaction = migration;
+        command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Messages') WHERE name = 'Embedding'";
+        if (Convert.ToInt32(await command.ExecuteScalarAsync()) == 0)
+        {
+            command.CommandText = "ALTER TABLE Messages ADD COLUMN Embedding TEXT";
+            await command.ExecuteNonQueryAsync();
+        }
 
-        // Rebuild FTS index from existing chunks
-        await RebuildFtsIndexAsync(connection);
-    }
-
-    private static async Task RebuildFtsIndexAsync(SqliteConnection connection)
-    {
-        var cmd = connection.CreateCommand();
-        cmd.CommandText = "INSERT OR REPLACE INTO ChunksFts(ChunksFts) VALUES('rebuild')";
-        try { await cmd.ExecuteNonQueryAsync(); } catch { /* FTS rebuild might fail if empty */ }
+        // External-content FTS indexes need triggers for inserts, deletions and edits.
+        // Rebuild previously unindexed 1.x rows exactly once, in the same transaction.
+        command.CommandText = """
+            SELECT count(*) FROM sqlite_schema WHERE type = 'trigger'
+                AND name IN ('ChunksInsert', 'ChunksDelete', 'ChunksUpdate')
+            """;
+        if (Convert.ToInt32(await command.ExecuteScalarAsync()) != 3)
+        {
+            command.CommandText = """
+                CREATE TRIGGER IF NOT EXISTS ChunksInsert AFTER INSERT ON Chunks BEGIN
+                    INSERT INTO ChunksFts(rowid, Content) VALUES (new.Id, new.Content);
+                END;
+                CREATE TRIGGER IF NOT EXISTS ChunksDelete AFTER DELETE ON Chunks BEGIN
+                    INSERT INTO ChunksFts(ChunksFts, rowid, Content) VALUES ('delete', old.Id, old.Content);
+                END;
+                CREATE TRIGGER IF NOT EXISTS ChunksUpdate AFTER UPDATE OF Content ON Chunks BEGIN
+                    INSERT INTO ChunksFts(ChunksFts, rowid, Content) VALUES ('delete', old.Id, old.Content);
+                    INSERT INTO ChunksFts(rowid, Content) VALUES (new.Id, new.Content);
+                END;
+                INSERT INTO ChunksFts(ChunksFts) VALUES ('rebuild');
+                """;
+            await command.ExecuteNonQueryAsync();
+        }
+        command.CommandText = """
+            CREATE INDEX IF NOT EXISTS IX_Chunks_Document ON Chunks(DocumentId, ChunkIndex);
+            CREATE INDEX IF NOT EXISTS IX_Messages_Conversation ON Messages(ConversationId, Id);
+            """;
+        await command.ExecuteNonQueryAsync();
+        migration.Commit();
     }
 
     public async Task<List<Conversation>> GetConversationsAsync()
@@ -132,8 +171,8 @@ public class DatabaseService : IDatabaseService
             {
                 Id = reader.GetInt64(0),
                 Title = reader.GetString(1),
-                CreatedAt = DateTime.Parse(reader.GetString(2)),
-                UpdatedAt = DateTime.Parse(reader.GetString(3))
+                CreatedAt = DateTime.Parse(reader.GetString(2), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                UpdatedAt = DateTime.Parse(reader.GetString(3), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)
             });
         }
         return conversations;
@@ -155,12 +194,20 @@ public class DatabaseService : IDatabaseService
     public async Task UpdateConversationAsync(Conversation conversation)
     {
         using var connection = CreateConnection();
-        var command = connection.CreateCommand();
-        command.CommandText = "UPDATE Conversations SET Title = @title, UpdatedAt = @updatedAt WHERE Id = @id";
+        using var tx = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = tx;
+        command.CommandText = """
+            INSERT INTO TitleLog(ConversationId, Previous, Proposed, Mode, Step, CreatedAt)
+                SELECT Id, Title, @title, 'Suggest', 'Manual', @updatedAt
+                FROM Conversations WHERE Id = @id AND Title <> @title;
+            UPDATE Conversations SET Title = @title, UpdatedAt = @updatedAt WHERE Id = @id;
+            """;
         command.Parameters.AddWithValue("@title", conversation.Title);
         command.Parameters.AddWithValue("@updatedAt", DateTime.UtcNow.ToString("o"));
         command.Parameters.AddWithValue("@id", conversation.Id);
         await command.ExecuteNonQueryAsync();
+        tx.Commit();
     }
 
     public async Task DeleteConversationAsync(long id)
@@ -176,7 +223,7 @@ public class DatabaseService : IDatabaseService
     {
         using var connection = CreateConnection();
         var command = connection.CreateCommand();
-        command.CommandText = "SELECT Id, ConversationId, Role, Content, CreatedAt FROM Messages WHERE ConversationId = @convId ORDER BY CreatedAt";
+        command.CommandText = "SELECT Id, ConversationId, Role, Content, CreatedAt FROM Messages WHERE ConversationId = @convId ORDER BY CreatedAt, Id";
         command.Parameters.AddWithValue("@convId", conversationId);
         
         var messages = new List<ChatMessage>();
@@ -189,7 +236,7 @@ public class DatabaseService : IDatabaseService
                 ConversationId = reader.GetInt64(1),
                 Role = reader.GetString(2),
                 Content = reader.GetString(3),
-                CreatedAt = DateTime.Parse(reader.GetString(4))
+                CreatedAt = DateTime.Parse(reader.GetString(4), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)
             });
         }
         return messages;
@@ -221,7 +268,7 @@ public class DatabaseService : IDatabaseService
     {
         using var connection = CreateConnection();
         var command = connection.CreateCommand();
-        command.CommandText = "UPDATE Messages SET Content = @content WHERE Id = @id";
+        command.CommandText = "UPDATE Messages SET Content = @content, Embedding = NULL WHERE Id = @id";
         command.Parameters.AddWithValue("@content", message.Content);
         command.Parameters.AddWithValue("@id", message.Id);
         await command.ExecuteNonQueryAsync();
@@ -236,11 +283,12 @@ public class DatabaseService : IDatabaseService
         await command.ExecuteNonQueryAsync();
     }
 
-    public async Task UpdateMessageEmbeddingAsync(long messageId, string embedding)
+    public async Task UpdateMessageEmbeddingAsync(long messageId, string embedding, string? expectedContent = null)
     {
         using var connection = CreateConnection();
         var command = connection.CreateCommand();
-        command.CommandText = "UPDATE Messages SET Embedding = @embedding WHERE Id = @id";
+        command.CommandText = "UPDATE Messages SET Embedding = @embedding WHERE Id = @id AND (@expected IS NULL OR Content = @expected)";
+        command.Parameters.AddWithValue("@expected", (object?)expectedContent ?? DBNull.Value);
         command.Parameters.AddWithValue("@embedding", embedding);
         command.Parameters.AddWithValue("@id", messageId);
         await command.ExecuteNonQueryAsync();
@@ -262,7 +310,7 @@ public class DatabaseService : IDatabaseService
                 ConversationId = reader.GetInt64(1),
                 Role = reader.GetString(2),
                 Content = reader.GetString(3),
-                CreatedAt = DateTime.Parse(reader.GetString(4)),
+                CreatedAt = DateTime.Parse(reader.GetString(4), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
                 Embedding = reader.GetString(5)
             });
         }
@@ -273,7 +321,7 @@ public class DatabaseService : IDatabaseService
     {
         using var connection = CreateConnection();
         var command = connection.CreateCommand();
-        command.CommandText = "SELECT Id, ConversationId, Role, Content, CreatedAt FROM Messages WHERE Embedding IS NULL ORDER BY CreatedAt";
+        command.CommandText = "SELECT Id, ConversationId, Role, Content, CreatedAt FROM Messages WHERE Embedding IS NULL ORDER BY CreatedAt, Id";
         
         var messages = new List<ChatMessage>();
         using var reader = await command.ExecuteReaderAsync();
@@ -285,7 +333,7 @@ public class DatabaseService : IDatabaseService
                 ConversationId = reader.GetInt64(1),
                 Role = reader.GetString(2),
                 Content = reader.GetString(3),
-                CreatedAt = DateTime.Parse(reader.GetString(4))
+                CreatedAt = DateTime.Parse(reader.GetString(4), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)
             });
         }
         return messages;
@@ -306,40 +354,76 @@ public class DatabaseService : IDatabaseService
                 Id = reader.GetInt64(0),
                 FileName = reader.GetString(1),
                 Content = reader.GetString(2),
-                CreatedAt = DateTime.Parse(reader.GetString(3))
+                CreatedAt = DateTime.Parse(reader.GetString(3), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)
             });
         }
         return documents;
     }
 
-    public async Task<RagDocument> AddDocumentAsync(string fileName, string content)
+    public Task<RagDocument> AddDocumentAsync(string fileName, string content) =>
+        ImportDocumentAsync(fileName, content, []);
+
+    public async Task<RagDocument> ImportDocumentAsync(string name, string content, IReadOnlyList<string> chunks)
     {
         using var connection = CreateConnection();
-        var command = connection.CreateCommand();
-        var now = DateTime.UtcNow.ToString("o");
-        command.CommandText = "INSERT INTO Documents (FileName, Content, CreatedAt) VALUES (@fileName, @content, @now); SELECT last_insert_rowid();";
-        command.Parameters.AddWithValue("@fileName", fileName);
-        command.Parameters.AddWithValue("@content", content);
-        command.Parameters.AddWithValue("@now", now);
-        
+        using var tx = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = tx;
+        var now = DateTime.UtcNow;
+        command.CommandText = "INSERT INTO Documents(FileName, Content, CreatedAt) VALUES ($name, $content, $now); SELECT last_insert_rowid();";
+        command.Parameters.AddWithValue("$name", name);
+        command.Parameters.AddWithValue("$content", content);
+        command.Parameters.AddWithValue("$now", now.ToString("O"));
         var id = (long)(await command.ExecuteScalarAsync())!;
-        return new RagDocument { Id = id, FileName = fileName, Content = content, CreatedAt = DateTime.UtcNow };
+        await InsertChunksAsync(connection, tx, id, chunks);
+        tx.Commit();
+        return new RagDocument { Id = id, FileName = name, Content = content, CreatedAt = now };
     }
 
     public async Task DeleteDocumentAsync(long id)
     {
         using var connection = CreateConnection();
-        var command = connection.CreateCommand();
+        using var tx = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = tx;
         command.CommandText = "DELETE FROM Chunks WHERE DocumentId = @id; DELETE FROM Documents WHERE Id = @id";
         command.Parameters.AddWithValue("@id", id);
         await command.ExecuteNonQueryAsync();
+        tx.Commit();
+    }
+
+    public async Task<RagChunk?> FindChunkAsync(long id)
+    {
+        using var connection = CreateConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT c.DocumentId, c.Content, c.ChunkIndex FROM Chunks c
+            JOIN Documents d ON d.Id = c.DocumentId WHERE c.Id = $id
+            """;
+        cmd.Parameters.AddWithValue("$id", id);
+        using var reader = await cmd.ExecuteReaderAsync();
+        return await reader.ReadAsync() ? new RagChunk
+        {
+            Id = id, DocumentId = reader.GetInt64(0), Content = reader.GetString(1), ChunkIndex = reader.GetInt32(2)
+        } : null;
+    }
+
+    public async Task<int> CountChunksAsync()
+    {
+        using var connection = CreateConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT COUNT(*) FROM Chunks c JOIN Documents d ON d.Id = c.DocumentId";
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync());
     }
 
     public async Task<List<RagChunk>> GetChunksAsync(long documentId)
     {
         using var connection = CreateConnection();
         var command = connection.CreateCommand();
-        command.CommandText = "SELECT Id, DocumentId, Content, ChunkIndex, Embedding FROM Chunks WHERE DocumentId = @docId ORDER BY ChunkIndex";
+        command.CommandText = """
+            SELECT c.Id, c.DocumentId, c.Content, c.ChunkIndex, c.Embedding FROM Chunks c
+            JOIN Documents d ON d.Id = c.DocumentId WHERE c.DocumentId = @docId ORDER BY c.ChunkIndex
+            """;
         command.Parameters.AddWithValue("@docId", documentId);
         
         var chunks = new List<RagChunk>();
@@ -362,7 +446,10 @@ public class DatabaseService : IDatabaseService
     {
         using var connection = CreateConnection();
         var command = connection.CreateCommand();
-        command.CommandText = "SELECT Id, DocumentId, Content, ChunkIndex, Embedding FROM Chunks ORDER BY DocumentId, ChunkIndex";
+        command.CommandText = """
+            SELECT c.Id, c.DocumentId, c.Content, c.ChunkIndex, c.Embedding FROM Chunks c
+            JOIN Documents d ON d.Id = c.DocumentId ORDER BY c.DocumentId, c.ChunkIndex
+            """;
         
         var chunks = new List<RagChunk>();
         using var reader = await command.ExecuteReaderAsync();
@@ -383,22 +470,34 @@ public class DatabaseService : IDatabaseService
     public async Task AddChunksAsync(long documentId, List<string> chunks)
     {
         using var connection = CreateConnection();
-        for (int i = 0; i < chunks.Count; i++)
+        using var tx = connection.BeginTransaction();
+        await InsertChunksAsync(connection, tx, documentId, chunks);
+        tx.Commit();
+    }
+
+    private static async Task InsertChunksAsync(SqliteConnection connection, SqliteTransaction tx,
+        long documentId, IReadOnlyList<string> chunks)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = tx;
+        command.CommandText = "INSERT INTO Chunks (DocumentId, Content, ChunkIndex) VALUES ($doc, $content, $index)";
+        command.Parameters.AddWithValue("$doc", documentId);
+        var content = command.Parameters.Add("$content", SqliteType.Text);
+        var index = command.Parameters.Add("$index", SqliteType.Integer);
+        for (var i = 0; i < chunks.Count; i++)
         {
-            var command = connection.CreateCommand();
-            command.CommandText = "INSERT INTO Chunks (DocumentId, Content, ChunkIndex) VALUES (@docId, @content, @index)";
-            command.Parameters.AddWithValue("@docId", documentId);
-            command.Parameters.AddWithValue("@content", chunks[i]);
-            command.Parameters.AddWithValue("@index", i);
+            content.Value = chunks[i];
+            index.Value = i;
             await command.ExecuteNonQueryAsync();
         }
     }
 
-    public async Task UpdateChunkEmbeddingAsync(long chunkId, string embedding)
+    public async Task UpdateChunkEmbeddingAsync(long chunkId, string embedding, string? expectedContent = null)
     {
         using var connection = CreateConnection();
         var command = connection.CreateCommand();
-        command.CommandText = "UPDATE Chunks SET Embedding = @embedding WHERE Id = @id";
+        command.CommandText = "UPDATE Chunks SET Embedding = @embedding WHERE Id = @id AND (@expected IS NULL OR Content = @expected)";
+        command.Parameters.AddWithValue("@expected", (object?)expectedContent ?? DBNull.Value);
         command.Parameters.AddWithValue("@embedding", embedding);
         command.Parameters.AddWithValue("@id", chunkId);
         await command.ExecuteNonQueryAsync();
@@ -411,53 +510,40 @@ public class DatabaseService : IDatabaseService
         
         // Escape FTS5 special characters and prepare query
         var ftsQuery = PrepareFtsQuery(query);
+        if (ftsQuery.Length == 0 || limit < 1) return [];
         
         command.CommandText = """
             SELECT c.Id, c.DocumentId, c.Content, c.ChunkIndex, c.Embedding, bm25(ChunksFts) as score
             FROM ChunksFts fts
             JOIN Chunks c ON c.Id = fts.rowid
+            JOIN Documents d ON d.Id = c.DocumentId
             WHERE ChunksFts MATCH @query
-            ORDER BY score
+            ORDER BY score, c.Id
             LIMIT @limit
             """;
         command.Parameters.AddWithValue("@query", ftsQuery);
         command.Parameters.AddWithValue("@limit", limit);
 
         var results = new List<(RagChunk, double)>();
-        try
+        using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
         {
-            using var reader = await command.ExecuteReaderAsync();
-            while (await reader.ReadAsync())
+            var chunk = new RagChunk
             {
-                var chunk = new RagChunk
-                {
-                    Id = reader.GetInt64(0),
-                    DocumentId = reader.GetInt64(1),
-                    Content = reader.GetString(2),
-                    ChunkIndex = reader.GetInt32(3),
-                    Embedding = reader.IsDBNull(4) ? null : reader.GetString(4)
-                };
-                var score = Math.Abs(reader.GetDouble(5)); // BM25 returns negative scores
-                results.Add((chunk, score));
-            }
-        }
-        catch
-        {
-            // FTS might not have data yet
+                Id = reader.GetInt64(0),
+                DocumentId = reader.GetInt64(1),
+                Content = reader.GetString(2),
+                ChunkIndex = reader.GetInt32(3),
+                Embedding = reader.IsDBNull(4) ? null : reader.GetString(4)
+            };
+            var score = Math.Abs(reader.GetDouble(5)); // BM25 returns negative scores
+            results.Add((chunk, score));
         }
         return results;
     }
 
-    private static string PrepareFtsQuery(string query)
-    {
-        // Split into terms and join with OR for more flexible matching
-        var terms = query.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .Select(t => t.Trim())
-            .Where(t => t.Length > 1)
-            .Select(t => $"\"{t}\"*"); // Prefix matching with quotes for safety
-        
-        return string.Join(" OR ", terms);
-    }
+    private static string PrepareFtsQuery(string query) =>
+        string.Join(" OR ", EvidenceText.Terms(query).Select(t => $"\"{t}\"*"));
 
     public async Task<string?> GetDocumentNameAsync(long documentId)
     {
@@ -479,7 +565,12 @@ public class DatabaseService : IDatabaseService
         var result = await command.ExecuteScalarAsync();
         if (result is string json)
         {
-            return JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
+            var saved = JsonSerializer.Deserialize<AppSettings>(json) ?? new();
+            return saved with
+            {
+                ApiKey = ProfileCredentials.Read(saved.ApiKey),
+                MemoryKey = ProfileCredentials.Read(saved.MemoryKey),
+            };
         }
         return new AppSettings();
     }
@@ -487,7 +578,11 @@ public class DatabaseService : IDatabaseService
     public async Task SaveSettingsAsync(AppSettings settings)
     {
         using var connection = CreateConnection();
-        var json = JsonSerializer.Serialize(settings);
+        var json = JsonSerializer.Serialize(settings with
+        {
+            ApiKey = ProfileCredentials.Write(settings.ApiKey),
+            MemoryKey = ProfileCredentials.Write(settings.MemoryKey),
+        });
         var command = connection.CreateCommand();
         command.CommandText = "INSERT OR REPLACE INTO Settings (Id, Data) VALUES (1, @data)";
         command.Parameters.AddWithValue("@data", json);
@@ -514,9 +609,9 @@ public class DatabaseService : IDatabaseService
                 ContextLength = reader.GetInt32(5),
                 PricingInfo = reader.IsDBNull(6) ? null : reader.GetString(6),
                 IsFavorite = reader.GetInt32(7) == 1,
-                LastUsed = reader.IsDBNull(8) ? null : DateTime.Parse(reader.GetString(8)),
+                LastUsed = reader.IsDBNull(8) ? null : DateTime.Parse(reader.GetString(8), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
                 UseCount = reader.GetInt32(9),
-                CreatedAt = DateTime.Parse(reader.GetString(10))
+                CreatedAt = DateTime.Parse(reader.GetString(10), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)
             });
         }
         return models;
@@ -542,9 +637,9 @@ public class DatabaseService : IDatabaseService
                 ContextLength = reader.GetInt32(5),
                 PricingInfo = reader.IsDBNull(6) ? null : reader.GetString(6),
                 IsFavorite = reader.GetInt32(7) == 1,
-                LastUsed = reader.IsDBNull(8) ? null : DateTime.Parse(reader.GetString(8)),
+                LastUsed = reader.IsDBNull(8) ? null : DateTime.Parse(reader.GetString(8), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
                 UseCount = reader.GetInt32(9),
-                CreatedAt = DateTime.Parse(reader.GetString(10))
+                CreatedAt = DateTime.Parse(reader.GetString(10), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)
             };
         }
         return null;
@@ -615,9 +710,9 @@ public class DatabaseService : IDatabaseService
             {
                 Id = reader.GetInt64(0),
                 Provider = reader.GetString(1),
-                ApiKey = reader.GetString(2),
-                CreatedAt = DateTime.Parse(reader.GetString(3)),
-                UpdatedAt = DateTime.Parse(reader.GetString(4))
+                ApiKey = ProfileCredentials.Read(reader.GetString(2)),
+                CreatedAt = DateTime.Parse(reader.GetString(3), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                UpdatedAt = DateTime.Parse(reader.GetString(4), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)
             });
         }
         return keys;
@@ -631,7 +726,7 @@ public class DatabaseService : IDatabaseService
         command.Parameters.AddWithValue("@provider", provider);
         
         var result = await command.ExecuteScalarAsync();
-        return result as string;
+        return result is string stored ? ProfileCredentials.Read(stored) : null;
     }
 
     public async Task SaveApiKeyAsync(string provider, string apiKey)
@@ -644,7 +739,7 @@ public class DatabaseService : IDatabaseService
             ON CONFLICT(Provider) DO UPDATE SET ApiKey = @apiKey, UpdatedAt = @now
             """;
         command.Parameters.AddWithValue("@provider", provider);
-        command.Parameters.AddWithValue("@apiKey", apiKey);
+        command.Parameters.AddWithValue("@apiKey", ProfileCredentials.Write(apiKey));
         command.Parameters.AddWithValue("@now", now);
         await command.ExecuteNonQueryAsync();
     }

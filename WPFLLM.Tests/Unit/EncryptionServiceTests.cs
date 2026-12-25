@@ -8,6 +8,9 @@ namespace WPFLLM.Tests.Unit;
 /// Comprehensive tests for EncryptionService covering AES-GCM encryption and DPAPI key protection.
 /// </summary>
 [TestClass]
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
+[OSCondition(OperatingSystems.Windows)]
+[TestCategory("WindowsProfile")]
 public class EncryptionServiceTests
 {
     private EncryptionService _service = null!;
@@ -15,7 +18,7 @@ public class EncryptionServiceTests
     [TestInitialize]
     public void Setup()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows DPAPI is required.");
         _service = new EncryptionService();
     }
 
@@ -24,7 +27,7 @@ public class EncryptionServiceTests
     [TestMethod]
     public void IsEnabled_DefaultsFalse()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows DPAPI is required.");
         
         _service.IsEnabled.Should().BeFalse();
     }
@@ -32,7 +35,7 @@ public class EncryptionServiceTests
     [TestMethod]
     public void SetEnabled_True_ShouldEnableEncryption()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows DPAPI is required.");
         
         _service.SetEnabled(true);
         
@@ -42,7 +45,7 @@ public class EncryptionServiceTests
     [TestMethod]
     public void SetEnabled_False_ShouldDisableEncryption()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows DPAPI is required.");
         
         _service.SetEnabled(true);
         _service.SetEnabled(false);
@@ -57,7 +60,7 @@ public class EncryptionServiceTests
     [TestMethod]
     public void Encrypt_WhenDisabled_ShouldReturnOriginal()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows DPAPI is required.");
         
         _service.SetEnabled(false);
         var original = "Test String";
@@ -70,7 +73,7 @@ public class EncryptionServiceTests
     [TestMethod]
     public void Encrypt_WhenEnabled_ShouldReturnDifferentString()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows DPAPI is required.");
         
         _service.SetEnabled(true);
         var original = "Test String";
@@ -83,7 +86,7 @@ public class EncryptionServiceTests
     [TestMethod]
     public void Encrypt_ShouldReturnBase64()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows DPAPI is required.");
         
         _service.SetEnabled(true);
         var original = "Test String";
@@ -98,7 +101,7 @@ public class EncryptionServiceTests
     [TestMethod]
     public void Encrypt_EmptyString_ShouldReturnEmpty()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows DPAPI is required.");
         
         _service.SetEnabled(true);
 
@@ -110,7 +113,7 @@ public class EncryptionServiceTests
     [TestMethod]
     public void Encrypt_NullString_ShouldReturnNull()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows DPAPI is required.");
         
         _service.SetEnabled(true);
 
@@ -122,7 +125,7 @@ public class EncryptionServiceTests
     [TestMethod]
     public void Encrypt_SameInputTwice_ShouldProduceDifferentOutputs()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows DPAPI is required.");
         
         _service.SetEnabled(true);
         var original = "Test String";
@@ -141,7 +144,7 @@ public class EncryptionServiceTests
     [TestMethod]
     public void Decrypt_WhenDisabled_ShouldReturnOriginal()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows DPAPI is required.");
         
         _service.SetEnabled(false);
         var original = "Test String";
@@ -154,7 +157,7 @@ public class EncryptionServiceTests
     [TestMethod]
     public void Decrypt_EncryptedString_ShouldReturnOriginal()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows DPAPI is required.");
         
         _service.SetEnabled(true);
         var original = "Secret Message 123!@#";
@@ -168,7 +171,7 @@ public class EncryptionServiceTests
     [TestMethod]
     public void Decrypt_NonBase64String_ShouldReturnAsIs()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows DPAPI is required.");
         
         _service.SetEnabled(true);
         var notBase64 = "This is not base64!!!";
@@ -181,7 +184,7 @@ public class EncryptionServiceTests
     [TestMethod]
     public void Decrypt_EmptyString_ShouldReturnEmpty()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows DPAPI is required.");
         
         _service.SetEnabled(true);
 
@@ -197,7 +200,7 @@ public class EncryptionServiceTests
     [TestMethod]
     public void EncryptBytes_WhenDisabled_ShouldReturnOriginal()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows DPAPI is required.");
         
         _service.SetEnabled(false);
         var original = new byte[] { 1, 2, 3, 4, 5 };
@@ -210,7 +213,7 @@ public class EncryptionServiceTests
     [TestMethod]
     public void EncryptBytes_WhenEnabled_ShouldReturnLargerArray()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows DPAPI is required.");
         
         _service.SetEnabled(true);
         var original = new byte[] { 1, 2, 3, 4, 5 };
@@ -224,7 +227,7 @@ public class EncryptionServiceTests
     [TestMethod]
     public void EncryptBytes_EmptyArray_ShouldReturnEmpty()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows DPAPI is required.");
         
         _service.SetEnabled(true);
 
@@ -240,7 +243,7 @@ public class EncryptionServiceTests
     [TestMethod]
     public void DecryptBytes_WhenDisabled_ShouldReturnOriginal()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows DPAPI is required.");
         
         _service.SetEnabled(false);
         var original = new byte[] { 1, 2, 3, 4, 5 };
@@ -253,7 +256,7 @@ public class EncryptionServiceTests
     [TestMethod]
     public void DecryptBytes_EncryptedData_ShouldReturnOriginal()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows DPAPI is required.");
         
         _service.SetEnabled(true);
         var original = new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
@@ -267,7 +270,7 @@ public class EncryptionServiceTests
     [TestMethod]
     public void DecryptBytes_TooShortArray_ShouldReturnAsIs()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows DPAPI is required.");
         
         _service.SetEnabled(true);
         // Array shorter than nonce + tag (28 bytes)
@@ -285,7 +288,7 @@ public class EncryptionServiceTests
     [TestMethod]
     public void Roundtrip_UnicodeString_ShouldPreserve()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows DPAPI is required.");
         
         _service.SetEnabled(true);
         var original = "Polskie znaki: ąćęłńóśźż ĄĆĘŁŃÓŚŹŻ 日本語 🎉🚀";
@@ -299,7 +302,7 @@ public class EncryptionServiceTests
     [TestMethod]
     public void Roundtrip_LongString_ShouldPreserve()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows DPAPI is required.");
         
         _service.SetEnabled(true);
         var original = new string('A', 10000);
@@ -313,10 +316,10 @@ public class EncryptionServiceTests
     [TestMethod]
     public void Roundtrip_ApiKey_ShouldPreserve()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows DPAPI is required.");
         
         _service.SetEnabled(true);
-        var apiKey = "sk-proj-abc123XYZ_very-secret-api-key-12345";
+        const string apiKey = "Windows profile example · Łódź";
 
         var encrypted = _service.Encrypt(apiKey);
         var decrypted = _service.Decrypt(encrypted);
@@ -327,7 +330,7 @@ public class EncryptionServiceTests
     [TestMethod]
     public void Roundtrip_BinaryData_ShouldPreserve()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows DPAPI is required.");
         
         _service.SetEnabled(true);
         var original = new byte[256];
@@ -342,7 +345,7 @@ public class EncryptionServiceTests
     [TestMethod]
     public void Roundtrip_LargeBinaryData_ShouldPreserve()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows DPAPI is required.");
         
         _service.SetEnabled(true);
         var original = new byte[100000];

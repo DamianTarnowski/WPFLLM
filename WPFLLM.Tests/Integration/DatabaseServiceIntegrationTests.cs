@@ -8,7 +8,7 @@ using WPFLLM.Services;
 namespace WPFLLM.Tests.Integration;
 
 /// <summary>
-/// Integration tests for DatabaseService using in-memory SQLite database.
+/// Integration tests for DatabaseService using a fresh on-disk SQLite database.
 /// Tests actual database operations including CRUD, relationships, and queries.
 /// </summary>
 [TestClass]
@@ -315,6 +315,8 @@ public class DatabaseServiceIntegrationTests
     #region Settings Tests
 
     [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    [TestCategory("WindowsProfile")]
     public async Task SaveSettings_ShouldPersistSettings()
     {
         var settings = new AppSettings
@@ -437,6 +439,8 @@ public class DatabaseServiceIntegrationTests
     #region ApiKey Tests
 
     [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    [TestCategory("WindowsProfile")]
     public async Task SaveApiKey_ShouldPersistKey()
     {
         await _database.SaveApiKeyAsync("OpenAI", "sk-test-key-123");
@@ -447,6 +451,8 @@ public class DatabaseServiceIntegrationTests
     }
 
     [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    [TestCategory("WindowsProfile")]
     public async Task SaveApiKey_ShouldUpdateExistingKey()
     {
         await _database.SaveApiKeyAsync("OpenAI", "old-key");
@@ -458,6 +464,8 @@ public class DatabaseServiceIntegrationTests
     }
 
     [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    [TestCategory("WindowsProfile")]
     public async Task GetApiKeys_ShouldReturnAllKeys()
     {
         await _database.SaveApiKeyAsync("OpenAI", "key1");
@@ -469,6 +477,8 @@ public class DatabaseServiceIntegrationTests
     }
 
     [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    [TestCategory("WindowsProfile")]
     public async Task DeleteApiKey_ShouldRemoveKey()
     {
         await _database.SaveApiKeyAsync("ToDelete", "key");
@@ -493,7 +503,6 @@ public class DatabaseServiceIntegrationTests
             "Deep learning uses neural networks",
             "Python is a programming language"
         });
-        await _database.RebuildFtsIndex();
 
         var results = await _database.SearchChunksFtsAsync("machine learning", 10);
 
@@ -506,7 +515,6 @@ public class DatabaseServiceIntegrationTests
     {
         var document = await _database.AddDocumentAsync("test.txt", "Content");
         await _database.AddChunksAsync(document.Id, new List<string> { "Hello world" });
-        await _database.RebuildFtsIndex();
 
         var results = await _database.SearchChunksFtsAsync("quantum physics", 10);
 
@@ -516,608 +524,23 @@ public class DatabaseServiceIntegrationTests
     #endregion
 }
 
-/// <summary>
-/// Test-specific DatabaseService that uses in-memory SQLite database.
-/// </summary>
-public class TestDatabaseService : IDatabaseService, IDisposable
+/// <summary>Use the actual SQLite schema and production queries in an isolated temporary database.</summary>
+public sealed class TestDatabaseService : DatabaseService, IDisposable
 {
-    private readonly SqliteConnection _connection;
-    private readonly string _connectionString;
+    public TestDatabaseService() : this(Directory.CreateTempSubdirectory("wpfllm-sqlite-")) { }
 
-    public TestDatabaseService()
+    private TestDatabaseService(DirectoryInfo directory) : base(Path.Combine(directory.FullName, "library.db"))
     {
-        _connectionString = "Data Source=:memory:";
-        _connection = new SqliteConnection(_connectionString);
-        _connection.Open();
+        _directory = directory;
+        DatabasePath = Path.Combine(directory.FullName, "library.db");
     }
 
-    private SqliteConnection CreateConnection() => _connection;
-
-    public async Task InitializeAsync()
-    {
-        var command = _connection.CreateCommand();
-        command.CommandText = """
-            CREATE TABLE IF NOT EXISTS Conversations (
-                Id INTEGER PRIMARY KEY AUTOINCREMENT,
-                Title TEXT NOT NULL,
-                CreatedAt TEXT NOT NULL,
-                UpdatedAt TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS Messages (
-                Id INTEGER PRIMARY KEY AUTOINCREMENT,
-                ConversationId INTEGER NOT NULL,
-                Role TEXT NOT NULL,
-                Content TEXT NOT NULL,
-                CreatedAt TEXT NOT NULL,
-                Embedding TEXT,
-                FOREIGN KEY (ConversationId) REFERENCES Conversations(Id) ON DELETE CASCADE
-            );
-
-            CREATE TABLE IF NOT EXISTS Documents (
-                Id INTEGER PRIMARY KEY AUTOINCREMENT,
-                FileName TEXT NOT NULL,
-                Content TEXT NOT NULL,
-                CreatedAt TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS Chunks (
-                Id INTEGER PRIMARY KEY AUTOINCREMENT,
-                DocumentId INTEGER NOT NULL,
-                Content TEXT NOT NULL,
-                ChunkIndex INTEGER NOT NULL,
-                Embedding TEXT,
-                FOREIGN KEY (DocumentId) REFERENCES Documents(Id) ON DELETE CASCADE
-            );
-
-            CREATE TABLE IF NOT EXISTS Settings (
-                Id INTEGER PRIMARY KEY CHECK (Id = 1),
-                Data TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS SavedModels (
-                Id INTEGER PRIMARY KEY AUTOINCREMENT,
-                ModelId TEXT NOT NULL UNIQUE,
-                DisplayName TEXT NOT NULL,
-                Provider TEXT NOT NULL,
-                Description TEXT,
-                ContextLength INTEGER,
-                PricingInfo TEXT,
-                IsFavorite INTEGER DEFAULT 0,
-                LastUsed TEXT,
-                UseCount INTEGER DEFAULT 0,
-                CreatedAt TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS ApiKeys (
-                Id INTEGER PRIMARY KEY AUTOINCREMENT,
-                Provider TEXT NOT NULL UNIQUE,
-                ApiKey TEXT NOT NULL,
-                CreatedAt TEXT NOT NULL,
-                UpdatedAt TEXT NOT NULL
-            );
-
-            CREATE VIRTUAL TABLE IF NOT EXISTS ChunksFts USING fts5(
-                Content,
-                content='Chunks',
-                content_rowid='Id'
-            );
-            """;
-        
-        await command.ExecuteNonQueryAsync();
-
-        // Enable foreign keys
-        var fkCommand = _connection.CreateCommand();
-        fkCommand.CommandText = "PRAGMA foreign_keys = ON";
-        await fkCommand.ExecuteNonQueryAsync();
-    }
-
-    public async Task RebuildFtsIndex()
-    {
-        var cmd = _connection.CreateCommand();
-        cmd.CommandText = "INSERT OR REPLACE INTO ChunksFts(ChunksFts) VALUES('rebuild')";
-        try { await cmd.ExecuteNonQueryAsync(); } catch { }
-    }
-
-    public async Task<List<Conversation>> GetConversationsAsync()
-    {
-        var command = _connection.CreateCommand();
-        command.CommandText = "SELECT Id, Title, CreatedAt, UpdatedAt FROM Conversations ORDER BY UpdatedAt DESC";
-        
-        var conversations = new List<Conversation>();
-        using var reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
-        {
-            conversations.Add(new Conversation
-            {
-                Id = reader.GetInt64(0),
-                Title = reader.GetString(1),
-                CreatedAt = DateTime.Parse(reader.GetString(2)),
-                UpdatedAt = DateTime.Parse(reader.GetString(3))
-            });
-        }
-        return conversations;
-    }
-
-    public async Task<Conversation> CreateConversationAsync(string title)
-    {
-        var command = _connection.CreateCommand();
-        var now = DateTime.UtcNow.ToString("o");
-        command.CommandText = "INSERT INTO Conversations (Title, CreatedAt, UpdatedAt) VALUES (@title, @now, @now); SELECT last_insert_rowid();";
-        command.Parameters.AddWithValue("@title", title);
-        command.Parameters.AddWithValue("@now", now);
-        
-        var id = (long)(await command.ExecuteScalarAsync())!;
-        return new Conversation { Id = id, Title = title, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow };
-    }
-
-    public async Task UpdateConversationAsync(Conversation conversation)
-    {
-        var command = _connection.CreateCommand();
-        command.CommandText = "UPDATE Conversations SET Title = @title, UpdatedAt = @updatedAt WHERE Id = @id";
-        command.Parameters.AddWithValue("@title", conversation.Title);
-        command.Parameters.AddWithValue("@updatedAt", DateTime.UtcNow.ToString("o"));
-        command.Parameters.AddWithValue("@id", conversation.Id);
-        await command.ExecuteNonQueryAsync();
-    }
-
-    public async Task DeleteConversationAsync(long id)
-    {
-        var command = _connection.CreateCommand();
-        command.CommandText = "DELETE FROM Messages WHERE ConversationId = @id; DELETE FROM Conversations WHERE Id = @id";
-        command.Parameters.AddWithValue("@id", id);
-        await command.ExecuteNonQueryAsync();
-    }
-
-    public async Task<List<ChatMessage>> GetMessagesAsync(long conversationId)
-    {
-        var command = _connection.CreateCommand();
-        command.CommandText = "SELECT Id, ConversationId, Role, Content, CreatedAt FROM Messages WHERE ConversationId = @convId ORDER BY CreatedAt";
-        command.Parameters.AddWithValue("@convId", conversationId);
-        
-        var messages = new List<ChatMessage>();
-        using var reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
-        {
-            messages.Add(new ChatMessage
-            {
-                Id = reader.GetInt64(0),
-                ConversationId = reader.GetInt64(1),
-                Role = reader.GetString(2),
-                Content = reader.GetString(3),
-                CreatedAt = DateTime.Parse(reader.GetString(4))
-            });
-        }
-        return messages;
-    }
-
-    public async Task<ChatMessage> AddMessageAsync(long conversationId, string role, string content)
-    {
-        var command = _connection.CreateCommand();
-        var now = DateTime.UtcNow.ToString("o");
-        command.CommandText = "INSERT INTO Messages (ConversationId, Role, Content, CreatedAt) VALUES (@convId, @role, @content, @now); SELECT last_insert_rowid();";
-        command.Parameters.AddWithValue("@convId", conversationId);
-        command.Parameters.AddWithValue("@role", role);
-        command.Parameters.AddWithValue("@content", content);
-        command.Parameters.AddWithValue("@now", now);
-        
-        var id = (long)(await command.ExecuteScalarAsync())!;
-        
-        var updateCmd = _connection.CreateCommand();
-        updateCmd.CommandText = "UPDATE Conversations SET UpdatedAt = @now WHERE Id = @convId";
-        updateCmd.Parameters.AddWithValue("@now", now);
-        updateCmd.Parameters.AddWithValue("@convId", conversationId);
-        await updateCmd.ExecuteNonQueryAsync();
-        
-        return new ChatMessage { Id = id, ConversationId = conversationId, Role = role, Content = content, CreatedAt = DateTime.UtcNow };
-    }
-
-    public async Task UpdateMessageAsync(ChatMessage message)
-    {
-        var command = _connection.CreateCommand();
-        command.CommandText = "UPDATE Messages SET Content = @content WHERE Id = @id";
-        command.Parameters.AddWithValue("@content", message.Content);
-        command.Parameters.AddWithValue("@id", message.Id);
-        await command.ExecuteNonQueryAsync();
-    }
-
-    public async Task DeleteMessageAsync(long id)
-    {
-        var command = _connection.CreateCommand();
-        command.CommandText = "DELETE FROM Messages WHERE Id = @id";
-        command.Parameters.AddWithValue("@id", id);
-        await command.ExecuteNonQueryAsync();
-    }
-
-    public async Task UpdateMessageEmbeddingAsync(long messageId, string embedding)
-    {
-        var command = _connection.CreateCommand();
-        command.CommandText = "UPDATE Messages SET Embedding = @embedding WHERE Id = @id";
-        command.Parameters.AddWithValue("@embedding", embedding);
-        command.Parameters.AddWithValue("@id", messageId);
-        await command.ExecuteNonQueryAsync();
-    }
-
-    public async Task<List<ChatMessage>> GetAllMessagesWithEmbeddingsAsync()
-    {
-        var command = _connection.CreateCommand();
-        command.CommandText = "SELECT Id, ConversationId, Role, Content, CreatedAt, Embedding FROM Messages WHERE Embedding IS NOT NULL ORDER BY CreatedAt DESC";
-        
-        var messages = new List<ChatMessage>();
-        using var reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
-        {
-            messages.Add(new ChatMessage
-            {
-                Id = reader.GetInt64(0),
-                ConversationId = reader.GetInt64(1),
-                Role = reader.GetString(2),
-                Content = reader.GetString(3),
-                CreatedAt = DateTime.Parse(reader.GetString(4)),
-                Embedding = reader.GetString(5)
-            });
-        }
-        return messages;
-    }
-
-    public async Task<List<ChatMessage>> GetMessagesWithoutEmbeddingsAsync()
-    {
-        var command = _connection.CreateCommand();
-        command.CommandText = "SELECT Id, ConversationId, Role, Content, CreatedAt FROM Messages WHERE Embedding IS NULL ORDER BY CreatedAt";
-        
-        var messages = new List<ChatMessage>();
-        using var reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
-        {
-            messages.Add(new ChatMessage
-            {
-                Id = reader.GetInt64(0),
-                ConversationId = reader.GetInt64(1),
-                Role = reader.GetString(2),
-                Content = reader.GetString(3),
-                CreatedAt = DateTime.Parse(reader.GetString(4))
-            });
-        }
-        return messages;
-    }
-
-    public async Task<List<RagDocument>> GetDocumentsAsync()
-    {
-        var command = _connection.CreateCommand();
-        command.CommandText = "SELECT Id, FileName, Content, CreatedAt FROM Documents ORDER BY CreatedAt DESC";
-        
-        var documents = new List<RagDocument>();
-        using var reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
-        {
-            documents.Add(new RagDocument
-            {
-                Id = reader.GetInt64(0),
-                FileName = reader.GetString(1),
-                Content = reader.GetString(2),
-                CreatedAt = DateTime.Parse(reader.GetString(3))
-            });
-        }
-        return documents;
-    }
-
-    public async Task<RagDocument> AddDocumentAsync(string fileName, string content)
-    {
-        var command = _connection.CreateCommand();
-        var now = DateTime.UtcNow.ToString("o");
-        command.CommandText = "INSERT INTO Documents (FileName, Content, CreatedAt) VALUES (@fileName, @content, @now); SELECT last_insert_rowid();";
-        command.Parameters.AddWithValue("@fileName", fileName);
-        command.Parameters.AddWithValue("@content", content);
-        command.Parameters.AddWithValue("@now", now);
-        
-        var id = (long)(await command.ExecuteScalarAsync())!;
-        return new RagDocument { Id = id, FileName = fileName, Content = content, CreatedAt = DateTime.UtcNow };
-    }
-
-    public async Task DeleteDocumentAsync(long id)
-    {
-        var command = _connection.CreateCommand();
-        command.CommandText = "DELETE FROM Chunks WHERE DocumentId = @id; DELETE FROM Documents WHERE Id = @id";
-        command.Parameters.AddWithValue("@id", id);
-        await command.ExecuteNonQueryAsync();
-    }
-
-    public async Task<List<RagChunk>> GetChunksAsync(long documentId)
-    {
-        var command = _connection.CreateCommand();
-        command.CommandText = "SELECT Id, DocumentId, Content, ChunkIndex, Embedding FROM Chunks WHERE DocumentId = @docId ORDER BY ChunkIndex";
-        command.Parameters.AddWithValue("@docId", documentId);
-        
-        var chunks = new List<RagChunk>();
-        using var reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
-        {
-            chunks.Add(new RagChunk
-            {
-                Id = reader.GetInt64(0),
-                DocumentId = reader.GetInt64(1),
-                Content = reader.GetString(2),
-                ChunkIndex = reader.GetInt32(3),
-                Embedding = reader.IsDBNull(4) ? null : reader.GetString(4)
-            });
-        }
-        return chunks;
-    }
-
-    public async Task<List<RagChunk>> GetAllChunksAsync()
-    {
-        var command = _connection.CreateCommand();
-        command.CommandText = "SELECT Id, DocumentId, Content, ChunkIndex, Embedding FROM Chunks ORDER BY DocumentId, ChunkIndex";
-        
-        var chunks = new List<RagChunk>();
-        using var reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
-        {
-            chunks.Add(new RagChunk
-            {
-                Id = reader.GetInt64(0),
-                DocumentId = reader.GetInt64(1),
-                Content = reader.GetString(2),
-                ChunkIndex = reader.GetInt32(3),
-                Embedding = reader.IsDBNull(4) ? null : reader.GetString(4)
-            });
-        }
-        return chunks;
-    }
-
-    public async Task AddChunksAsync(long documentId, List<string> chunks)
-    {
-        for (int i = 0; i < chunks.Count; i++)
-        {
-            var command = _connection.CreateCommand();
-            command.CommandText = "INSERT INTO Chunks (DocumentId, Content, ChunkIndex) VALUES (@docId, @content, @index)";
-            command.Parameters.AddWithValue("@docId", documentId);
-            command.Parameters.AddWithValue("@content", chunks[i]);
-            command.Parameters.AddWithValue("@index", i);
-            await command.ExecuteNonQueryAsync();
-        }
-    }
-
-    public async Task UpdateChunkEmbeddingAsync(long chunkId, string embedding)
-    {
-        var command = _connection.CreateCommand();
-        command.CommandText = "UPDATE Chunks SET Embedding = @embedding WHERE Id = @id";
-        command.Parameters.AddWithValue("@embedding", embedding);
-        command.Parameters.AddWithValue("@id", chunkId);
-        await command.ExecuteNonQueryAsync();
-    }
-
-    public async Task<List<(RagChunk Chunk, double Score)>> SearchChunksFtsAsync(string query, int limit = 20)
-    {
-        var command = _connection.CreateCommand();
-        
-        var terms = query.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .Select(t => t.Trim())
-            .Where(t => t.Length > 1)
-            .Select(t => $"\"{t}\"*");
-        var ftsQuery = string.Join(" OR ", terms);
-        
-        command.CommandText = """
-            SELECT c.Id, c.DocumentId, c.Content, c.ChunkIndex, c.Embedding, bm25(ChunksFts) as score
-            FROM ChunksFts fts
-            JOIN Chunks c ON c.Id = fts.rowid
-            WHERE ChunksFts MATCH @query
-            ORDER BY score
-            LIMIT @limit
-            """;
-        command.Parameters.AddWithValue("@query", ftsQuery);
-        command.Parameters.AddWithValue("@limit", limit);
-
-        var results = new List<(RagChunk, double)>();
-        try
-        {
-            using var reader = await command.ExecuteReaderAsync();
-            while (await reader.ReadAsync())
-            {
-                var chunk = new RagChunk
-                {
-                    Id = reader.GetInt64(0),
-                    DocumentId = reader.GetInt64(1),
-                    Content = reader.GetString(2),
-                    ChunkIndex = reader.GetInt32(3),
-                    Embedding = reader.IsDBNull(4) ? null : reader.GetString(4)
-                };
-                var score = Math.Abs(reader.GetDouble(5));
-                results.Add((chunk, score));
-            }
-        }
-        catch { }
-        return results;
-    }
-
-    public async Task<string?> GetDocumentNameAsync(long documentId)
-    {
-        var command = _connection.CreateCommand();
-        command.CommandText = "SELECT FileName FROM Documents WHERE Id = @id";
-        command.Parameters.AddWithValue("@id", documentId);
-        
-        var result = await command.ExecuteScalarAsync();
-        return result as string;
-    }
-
-    public async Task<AppSettings> GetSettingsAsync()
-    {
-        var command = _connection.CreateCommand();
-        command.CommandText = "SELECT Data FROM Settings WHERE Id = 1";
-        
-        var result = await command.ExecuteScalarAsync();
-        if (result is string json)
-        {
-            return JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
-        }
-        return new AppSettings();
-    }
-
-    public async Task SaveSettingsAsync(AppSettings settings)
-    {
-        var json = JsonSerializer.Serialize(settings);
-        var command = _connection.CreateCommand();
-        command.CommandText = "INSERT OR REPLACE INTO Settings (Id, Data) VALUES (1, @data)";
-        command.Parameters.AddWithValue("@data", json);
-        await command.ExecuteNonQueryAsync();
-    }
-
-    public async Task<List<SavedModel>> GetSavedModelsAsync()
-    {
-        var command = _connection.CreateCommand();
-        command.CommandText = "SELECT Id, ModelId, DisplayName, Provider, Description, ContextLength, PricingInfo, IsFavorite, LastUsed, UseCount, CreatedAt FROM SavedModels ORDER BY IsFavorite DESC, UseCount DESC, LastUsed DESC";
-        
-        var models = new List<SavedModel>();
-        using var reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
-        {
-            models.Add(new SavedModel
-            {
-                Id = reader.GetInt64(0),
-                ModelId = reader.GetString(1),
-                DisplayName = reader.GetString(2),
-                Provider = reader.GetString(3),
-                Description = reader.IsDBNull(4) ? null : reader.GetString(4),
-                ContextLength = reader.GetInt32(5),
-                PricingInfo = reader.IsDBNull(6) ? null : reader.GetString(6),
-                IsFavorite = reader.GetInt32(7) == 1,
-                LastUsed = reader.IsDBNull(8) ? null : DateTime.Parse(reader.GetString(8)),
-                UseCount = reader.GetInt32(9),
-                CreatedAt = DateTime.Parse(reader.GetString(10))
-            });
-        }
-        return models;
-    }
-
-    public async Task<SavedModel?> GetSavedModelAsync(string modelId)
-    {
-        var command = _connection.CreateCommand();
-        command.CommandText = "SELECT Id, ModelId, DisplayName, Provider, Description, ContextLength, PricingInfo, IsFavorite, LastUsed, UseCount, CreatedAt FROM SavedModels WHERE ModelId = @modelId";
-        command.Parameters.AddWithValue("@modelId", modelId);
-        
-        using var reader = await command.ExecuteReaderAsync();
-        if (await reader.ReadAsync())
-        {
-            return new SavedModel
-            {
-                Id = reader.GetInt64(0),
-                ModelId = reader.GetString(1),
-                DisplayName = reader.GetString(2),
-                Provider = reader.GetString(3),
-                Description = reader.IsDBNull(4) ? null : reader.GetString(4),
-                ContextLength = reader.GetInt32(5),
-                PricingInfo = reader.IsDBNull(6) ? null : reader.GetString(6),
-                IsFavorite = reader.GetInt32(7) == 1,
-                LastUsed = reader.IsDBNull(8) ? null : DateTime.Parse(reader.GetString(8)),
-                UseCount = reader.GetInt32(9),
-                CreatedAt = DateTime.Parse(reader.GetString(10))
-            };
-        }
-        return null;
-    }
-
-    public async Task SaveModelAsync(SavedModel model)
-    {
-        var command = _connection.CreateCommand();
-        var now = DateTime.UtcNow.ToString("o");
-        command.CommandText = """
-            INSERT OR REPLACE INTO SavedModels (ModelId, DisplayName, Provider, Description, ContextLength, PricingInfo, IsFavorite, LastUsed, UseCount, CreatedAt)
-            VALUES (@modelId, @displayName, @provider, @description, @contextLength, @pricingInfo, @isFavorite, @lastUsed, @useCount, @createdAt)
-            """;
-        command.Parameters.AddWithValue("@modelId", model.ModelId);
-        command.Parameters.AddWithValue("@displayName", model.DisplayName);
-        command.Parameters.AddWithValue("@provider", model.Provider);
-        command.Parameters.AddWithValue("@description", model.Description ?? (object)DBNull.Value);
-        command.Parameters.AddWithValue("@contextLength", model.ContextLength);
-        command.Parameters.AddWithValue("@pricingInfo", model.PricingInfo ?? (object)DBNull.Value);
-        command.Parameters.AddWithValue("@isFavorite", model.IsFavorite ? 1 : 0);
-        command.Parameters.AddWithValue("@lastUsed", model.LastUsed?.ToString("o") ?? (object)DBNull.Value);
-        command.Parameters.AddWithValue("@useCount", model.UseCount);
-        command.Parameters.AddWithValue("@createdAt", model.CreatedAt == default ? now : model.CreatedAt.ToString("o"));
-        await command.ExecuteNonQueryAsync();
-    }
-
-    public async Task DeleteSavedModelAsync(string modelId)
-    {
-        var command = _connection.CreateCommand();
-        command.CommandText = "DELETE FROM SavedModels WHERE ModelId = @modelId";
-        command.Parameters.AddWithValue("@modelId", modelId);
-        await command.ExecuteNonQueryAsync();
-    }
-
-    public async Task UpdateModelUsageAsync(string modelId)
-    {
-        var command = _connection.CreateCommand();
-        var now = DateTime.UtcNow.ToString("o");
-        command.CommandText = "UPDATE SavedModels SET LastUsed = @now, UseCount = UseCount + 1 WHERE ModelId = @modelId";
-        command.Parameters.AddWithValue("@now", now);
-        command.Parameters.AddWithValue("@modelId", modelId);
-        await command.ExecuteNonQueryAsync();
-    }
-
-    public async Task ToggleFavoriteModelAsync(string modelId)
-    {
-        var command = _connection.CreateCommand();
-        command.CommandText = "UPDATE SavedModels SET IsFavorite = CASE WHEN IsFavorite = 1 THEN 0 ELSE 1 END WHERE ModelId = @modelId";
-        command.Parameters.AddWithValue("@modelId", modelId);
-        await command.ExecuteNonQueryAsync();
-    }
-
-    public async Task<List<SavedApiKey>> GetApiKeysAsync()
-    {
-        var command = _connection.CreateCommand();
-        command.CommandText = "SELECT Id, Provider, ApiKey, CreatedAt, UpdatedAt FROM ApiKeys ORDER BY Provider";
-        
-        var keys = new List<SavedApiKey>();
-        using var reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
-        {
-            keys.Add(new SavedApiKey
-            {
-                Id = reader.GetInt64(0),
-                Provider = reader.GetString(1),
-                ApiKey = reader.GetString(2),
-                CreatedAt = DateTime.Parse(reader.GetString(3)),
-                UpdatedAt = DateTime.Parse(reader.GetString(4))
-            });
-        }
-        return keys;
-    }
-
-    public async Task<string?> GetApiKeyAsync(string provider)
-    {
-        var command = _connection.CreateCommand();
-        command.CommandText = "SELECT ApiKey FROM ApiKeys WHERE Provider = @provider";
-        command.Parameters.AddWithValue("@provider", provider);
-        
-        var result = await command.ExecuteScalarAsync();
-        return result as string;
-    }
-
-    public async Task SaveApiKeyAsync(string provider, string apiKey)
-    {
-        var command = _connection.CreateCommand();
-        var now = DateTime.UtcNow.ToString("o");
-        command.CommandText = """
-            INSERT INTO ApiKeys (Provider, ApiKey, CreatedAt, UpdatedAt) VALUES (@provider, @apiKey, @now, @now)
-            ON CONFLICT(Provider) DO UPDATE SET ApiKey = @apiKey, UpdatedAt = @now
-            """;
-        command.Parameters.AddWithValue("@provider", provider);
-        command.Parameters.AddWithValue("@apiKey", apiKey);
-        command.Parameters.AddWithValue("@now", now);
-        await command.ExecuteNonQueryAsync();
-    }
-
-    public async Task DeleteApiKeyAsync(string provider)
-    {
-        var command = _connection.CreateCommand();
-        command.CommandText = "DELETE FROM ApiKeys WHERE Provider = @provider";
-        command.Parameters.AddWithValue("@provider", provider);
-        await command.ExecuteNonQueryAsync();
-    }
-
+    private readonly DirectoryInfo _directory;
+    public string DatabasePath { get; }
     public void Dispose()
     {
-        _connection.Dispose();
+        if (_directory.Exists && _directory.LinkTarget is null &&
+            _directory.Name.StartsWith("wpfllm-sqlite-", StringComparison.Ordinal))
+            _directory.Delete(recursive: true);
     }
 }

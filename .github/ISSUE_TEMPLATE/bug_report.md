@@ -1,47 +1,23 @@
 ---
-name: 🐛 Bug Report
-about: Report a bug to help us improve WPFLLM
-title: '[BUG] '
+name: Bug report
+about: Describe a reproducible problem in a safe example
+title: ''
 labels: bug
-assignees: ''
 ---
 
-## 🐛 Bug Description
+## What happened?
 
-A clear and concise description of what the bug is.
+Describe the result you expected and the result you saw.
 
-## 📋 Steps to Reproduce
+## How can we reproduce it?
 
-1. Go to '...'
-2. Click on '...'
-3. Scroll down to '...'
-4. See error
+List the steps. If possible, start with the example library and include the query and byte limit.
 
-## ✅ Expected Behavior
+## Environment
 
-A clear and concise description of what you expected to happen.
+- WPFLLM version and distribution (release ZIP or source)
+- Windows version and display scale, or operating system and .NET SDK for a test failure
+- Source (sample, local file or LLM Memory) and retrieval mode
+- Model ID and provider type if relevant
 
-## ❌ Actual Behavior
-
-What actually happened instead.
-
-## 📸 Screenshots
-
-If applicable, add screenshots to help explain your problem.
-
-## 💻 Environment
-
-- **OS**: Windows 10/11 (version)
-- **.NET Version**: 10.0
-- **WPFLLM Version**: 1.0.0
-- **Embedding Model**: (if applicable)
-
-## 📝 Additional Context
-
-Add any other context about the problem here.
-
-## 📋 Logs
-
-```
-Paste any relevant error messages or logs here
-```
+Use synthetic examples. Remove keys, server addresses, file paths and identifying text. Do not attach real libraries, conversations or unredacted logs. Use the private contact in [Privacy](https://github.com/DamianTarnowski/WPFLLM/blob/main/PRIVACY.md) for sensitive reports.

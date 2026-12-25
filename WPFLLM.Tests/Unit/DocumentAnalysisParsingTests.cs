@@ -286,6 +286,26 @@ public class DocumentAnalysisParsingTests
     }
 
     [TestMethod]
+    public void SectionGrammarKeepsInlineHashesAndRecognizesEmphasizedLabels()
+    {
+        const string input = "## **SUMMARY**\r\nA ## B\r\n### C\r\nD\r\n## Red flags:\r\n- **Severity:** CRITICAL | **Issue**: A ## B";
+        var result = new DocumentAnalysisResult();
+        _parseMethod.Invoke(null, new object[] { input, result });
+        Assert.AreEqual("A ## B\r\n### C\r\nD", result.Summary);
+        Assert.AreEqual(RedFlagSeverity.Critical, result.RedFlags.Single().Severity);
+        Assert.AreEqual("A ## B", result.RedFlags.Single().Description);
+    }
+
+    [TestMethod]
+    public void ChecklistGrammarDistinguishesMarkersFromTextInTheDetails()
+    {
+        const string input = "- [met] A: B\n- [unmet] C: [x] appears in a quote\n- [ ] D";
+        var items = (List<ComplianceItem>)_parseComplianceMethod.Invoke(null, new object[] { input })!;
+        CollectionAssert.AreEqual(new[] { true, false, false }, items.Select(item => item.IsMet).ToArray());
+        Assert.AreEqual("[x] appears in a quote", items[1].Details);
+    }
+
+    [TestMethod]
     public void ParseAnalysisResponse_EmptyResponse_ShouldNotThrow()
     {
         var response = "";

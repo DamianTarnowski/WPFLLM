@@ -8,7 +8,6 @@ namespace WPFLLM.ViewModels;
 public partial class MainViewModel : ObservableObject
 {
     private readonly IStatusService _statusService;
-    private readonly IEncryptionService _encryptionService;
 
     [ObservableProperty]
     private object? _currentView;
@@ -19,8 +18,6 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private bool _isOfflineMode = true;
 
-    [ObservableProperty]
-    private bool _isEncrypted;
 
     [ObservableProperty]
     private int _networkCallCount;
@@ -28,6 +25,7 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string _statusText = "Ready";
 
+    public SourcesViewModel SourcesViewModel { get; }
     public ChatViewModel ChatViewModel { get; }
     public SettingsViewModel SettingsViewModel { get; }
     public RagViewModel RagViewModel { get; }
@@ -37,38 +35,47 @@ public partial class MainViewModel : ObservableObject
     public MainViewModel()
     {
         _statusService = App.Services.GetRequiredService<IStatusService>();
-        _encryptionService = App.Services.GetRequiredService<IEncryptionService>();
+        SourcesViewModel = App.Services.GetRequiredService<SourcesViewModel>();
         
         ChatViewModel = App.Services.GetRequiredService<ChatViewModel>();
         SettingsViewModel = App.Services.GetRequiredService<SettingsViewModel>();
         RagViewModel = App.Services.GetRequiredService<RagViewModel>();
         EmbeddingsViewModel = App.Services.GetRequiredService<EmbeddingsViewModel>();
         DocumentAnalysisViewModel = App.Services.GetRequiredService<DocumentAnalysisViewModel>();
-        CurrentView = ChatViewModel;
-
-        // Initialize status
-        IsEncrypted = _encryptionService.IsEnabled;
-        
-        // Subscribe to status changes
-        _statusService.StatusChanged += (_, _) =>
+        CurrentView = SourcesViewModel;
+        SourcesViewModel.Compose += text =>
         {
-            IsOfflineMode = _statusService.IsOfflineMode;
-            IsEncrypted = _statusService.IsEncrypted || _encryptionService.IsEnabled;
-            NetworkCallCount = _statusService.NetworkCallCount;
-            StatusText = _statusService.CurrentStatus;
+            ChatViewModel.InputText = string.IsNullOrWhiteSpace(ChatViewModel.InputText)
+                ? text : ChatViewModel.InputText + "\n\n" + text;
+            SelectedTabIndex = 1;
         };
+        SourcesViewModel.LibraryChanged += () => _ = RagViewModel.RefreshLibraryAsync();
+        SourcesViewModel.OpenSettings += () => SelectedTabIndex = 5;
+
+        RefreshStatus();
+        _statusService.StatusChanged += (_, _) => App.Current.Dispatcher.InvokeAsync(RefreshStatus);
+    }
+
+    private void RefreshStatus()
+    {
+        IsOfflineMode = _statusService.IsOfflineMode;
+        NetworkCallCount = _statusService.NetworkCallCount;
+        StatusText = _statusService.CurrentStatus;
     }
 
     partial void OnSelectedTabIndexChanged(int value)
     {
+        if (value == 0) _ = SourcesViewModel.RefreshAsync();
+        else SourcesViewModel.LeaveMemory();
         CurrentView = value switch
         {
-            0 => ChatViewModel,
-            1 => RagViewModel,
-            2 => DocumentAnalysisViewModel,
-            3 => EmbeddingsViewModel,
-            4 => SettingsViewModel,
-            _ => ChatViewModel
+            0 => SourcesViewModel,
+            1 => ChatViewModel,
+            2 => RagViewModel,
+            3 => DocumentAnalysisViewModel,
+            4 => EmbeddingsViewModel,
+            5 => SettingsViewModel,
+            _ => null
         };
     }
 }

@@ -25,6 +25,12 @@ public class OpenRouterApiTests
     [ClassInitialize]
     public static void ClassInitialize(TestContext context)
     {
+        if (Environment.GetEnvironmentVariable("RUN_LIVE_TESTS") != "1")
+        {
+            _hasApiKey = false;
+            return;
+        }
+
         // Try to load API key from environment variable first
         _apiKey = Environment.GetEnvironmentVariable("OPENROUTER_API_KEY");
 
@@ -64,7 +70,7 @@ public class OpenRouterApiTests
             Timeout = TimeSpan.FromSeconds(60)
         };
         _httpClient.DefaultRequestHeaders.Add("Authorization", $"Bearer {_apiKey}");
-        _httpClient.DefaultRequestHeaders.Add("HTTP-Referer", "https://github.com/wpfllm");
+        _httpClient.DefaultRequestHeaders.Add("HTTP-Referer", "https://github.com/DamianTarnowski/WPFLLM");
         _httpClient.DefaultRequestHeaders.Add("X-Title", "WPFLLM Tests");
     }
 
@@ -83,7 +89,7 @@ public class OpenRouterApiTests
 
         var request = new
         {
-            model = "openai/gpt-4o-mini",
+            model = "openai/gpt-6-luna",
             messages = new[]
             {
                 new { role = "user", content = "Say 'Hello' and nothing else." }
@@ -117,7 +123,7 @@ public class OpenRouterApiTests
 
         var request = new
         {
-            model = "openai/gpt-4o-mini",
+            model = "openai/gpt-6-luna",
             messages = new object[]
             {
                 new { role = "system", content = "You are a helpful assistant. Always respond in Polish." },
@@ -154,7 +160,7 @@ public class OpenRouterApiTests
 
         var request = new
         {
-            model = "openai/gpt-4o-mini",
+            model = "openai/gpt-6-luna",
             messages = new object[]
             {
                 new { role = "user", content = "My name is TestUser123." },
@@ -190,7 +196,7 @@ public class OpenRouterApiTests
         // Low temperature - more deterministic
         var request = new
         {
-            model = "openai/gpt-4o-mini",
+            model = "openai/gpt-6-luna",
             messages = new[]
             {
                 new { role = "user", content = "Complete this: The capital of France is" }
@@ -228,7 +234,7 @@ public class OpenRouterApiTests
 
         var request = new
         {
-            model = "openai/gpt-4o-mini",
+            model = "openai/gpt-6-luna",
             messages = new[]
             {
                 new { role = "user", content = "Count from 1 to 5." }
@@ -248,9 +254,8 @@ public class OpenRouterApiTests
         using var stream = await response.Content.ReadAsStreamAsync();
         using var reader = new StreamReader(stream);
 
-        while (!reader.EndOfStream)
+        while (await reader.ReadLineAsync() is { } line)
         {
-            var line = await reader.ReadLineAsync();
             if (string.IsNullOrEmpty(line) || !line.StartsWith("data: ")) continue;
             if (line == "data: [DONE]") break;
 
@@ -307,13 +312,13 @@ public class OpenRouterApiTests
     }
 
     [TestMethod]
-    public async Task Model_GPT4oMini_ShouldBeAvailable()
+    public async Task Model_Gpt6Luna_ShouldBeAvailable()
     {
         if (!_hasApiKey) { Assert.Inconclusive("No API key"); return; }
 
         var request = new
         {
-            model = "openai/gpt-4o-mini",
+            model = "openai/gpt-6-luna",
             messages = new[]
             {
                 new { role = "user", content = "Hi" }
@@ -385,7 +390,7 @@ public class OpenRouterApiTests
 
         var request = new
         {
-            model = "openai/gpt-4o-mini",
+            model = "openai/gpt-6-luna",
             messages = Array.Empty<object>()
         };
 
@@ -414,7 +419,7 @@ public class OpenRouterApiTests
 
         var request = new
         {
-            model = "openai/gpt-4o-mini",
+            model = "openai/gpt-6-luna",
             messages = new object[]
             {
                 new { role = "system", content = $"Answer questions using ONLY the following context:\n\n{context}" },
@@ -454,7 +459,7 @@ public class OpenRouterApiTests
 
         var request = new
         {
-            model = "openai/gpt-4o-mini",
+            model = "openai/gpt-6-luna",
             messages = new object[]
             {
                 new { role = "system", content = $"Odpowiadaj po polsku na podstawie kontekstu:\n\n{context}" },
@@ -492,7 +497,7 @@ public class OpenRouterApiTests
 
         var request = new
         {
-            model = "openai/gpt-4o-mini",
+            model = "openai/gpt-6-luna",
             messages = new[]
             {
                 new { role = "user", content = "Say OK" }

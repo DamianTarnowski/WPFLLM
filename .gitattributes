@@ -61,3 +61,7 @@
 #*.PDF   diff=astextplain
 #*.rtf   diff=astextplain
 #*.RTF   diff=astextplain
+*.sh text eol=lf
+*.json text eol=lf
+*.png binary
+**/packages.lock.json linguist-generated=true

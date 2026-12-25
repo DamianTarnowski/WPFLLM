@@ -4,8 +4,8 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" MinWidth="300"/>
-            <ColumnDefinition Width="2*" MinWidth="400"/>
+            <ColumnDefinition Width="1.1*" MinWidth="346"/>
+            <ColumnDefinition Width="1.6*" MinWidth="375"/>
         </Grid.ColumnDefinitions>
 
         <!-- Input Panel -->
@@ -30,7 +30,8 @@
                                Margin="0,0,0,16"/>
                 </StackPanel>
 
-                <TextBox Grid.Row="1"
+                <TextBox Grid.Row="1" IsReadOnly="{Binding IsAnalyzing}"
+                         AutomationProperties.Name="{DynamicResource DA_PasteText}"
                          Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}"
                          Style="{StaticResource ModernTextBox}"
                          AcceptsReturn="True"
@@ -61,12 +62,14 @@
                         </Grid.ColumnDefinitions>
 
                         <Button Content="{DynamicResource DA_ImportFile}"
+                                IsEnabled="{Binding IsAnalyzing, Converter={StaticResource InverseBool}}"
                                 Style="{StaticResource SecondaryButton}"
                                 Command="{Binding ImportFileCommand}"
                                 Padding="12,8"/>
 
                         <Button Grid.Column="1"
                                 Content="{DynamicResource DA_Clear}"
+                                IsEnabled="{Binding IsAnalyzing, Converter={StaticResource InverseBool}}"
                                 Style="{StaticResource SecondaryButton}"
                                 Command="{Binding ClearCommand}"
                                 Padding="12,8"
@@ -85,24 +88,43 @@
                         </Button>
 
                         <Button Grid.Column="2"
-                                Content="⏹ Stop"
+                                Content="{DynamicResource Btn_Stop}"
                                 Style="{StaticResource SecondaryButton}"
                                 Command="{Binding StopAnalysisCommand}"
                                 Padding="16,8"
                                 Visibility="{Binding IsAnalyzing, Converter={StaticResource BoolToVis}}"/>
                     </Grid>
 
-                    <TextBlock Text="{Binding StatusText}"
+                    <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap"
                                Foreground="{StaticResource TextMutedBrush}"
                                Margin="0,12,0,0"/>
                 </StackPanel>
             </Grid>
         </Border>
 
+        <StackPanel Grid.Column="1" MaxWidth="420" Margin="26" VerticalAlignment="Center"
+                    IsHitTestVisible="False">
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasResults}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                        <DataTrigger Binding="{Binding IsAnalyzing}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+            <Border Background="#E5E8FF" CornerRadius="16" Width="62" Height="62" Margin="0,0,0,16">
+                <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE9D9;" FontSize="26"
+                           Foreground="#4F51BD" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <TextBlock Text="{DynamicResource DA_Summary}" TextAlignment="Center" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}"/>
+            <TextBlock Text="{DynamicResource DA_EmptyHint}" TextWrapping="Wrap" TextAlignment="Center" LineHeight="22"
+                       Margin="0,8,0,0" Foreground="{StaticResource TextMutedBrush}"/>
+        </StackPanel>
+
         <!-- Results Panel -->
         <ScrollViewer Grid.Column="1" 
                       VerticalScrollBarVisibility="Auto"
-                      Background="{StaticResource BackgroundBrush}">
+                      Background="Transparent">
             <StackPanel Margin="24">
                 
                 <!-- Summary -->
@@ -261,7 +283,6 @@
                         Visibility="{Binding ComplianceItems.Count, Converter={StaticResource CountToVis}}">
                     <StackPanel>
                         <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,0,0,12">
-                            <Run Text="✅ "/>
                             <Run Text="{DynamicResource DA_ComplianceCheck}"/>
                         </TextBlock>
                         <ItemsControl ItemsSource="{Binding ComplianceItems}">
@@ -272,24 +293,24 @@
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding StatusIcon}" 
-                                                   FontSize="16"
+                                        <TextBlock Text="{Binding StatusIcon}"
+                                                   FontSize="12" FontWeight="SemiBold" MaxWidth="125" TextWrapping="Wrap"
                                                    Margin="0,0,8,0">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock">
-                                                    <Setter Property="Foreground" Value="#EF4444"/>
+                                                    <Setter Property="Foreground" Value="#A92223"/>
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsMet}" Value="True">
-                                                            <Setter Property="Foreground" Value="#22C55E"/>
+                                                            <Setter Property="Foreground" Value="#04694D"/>
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
                                             </TextBlock.Style>
                                         </TextBlock>
                                         <StackPanel Grid.Column="1">
-                                            <TextBlock Text="{Binding Requirement}" 
+                                            <TextBlock Text="{Binding Requirement}" TextWrapping="Wrap"
                                                        Foreground="{StaticResource TextBrush}"/>
-                                            <TextBlock Text="{Binding Details}" 
+                                            <TextBlock Text="{Binding Details}" TextWrapping="Wrap"
                                                        Foreground="{StaticResource TextMutedBrush}"
                                                        FontSize="12"
                                                        Visibility="{Binding Details, Converter={StaticResource StringToVis}}"/>
@@ -332,6 +353,13 @@
                         </Border>
                     </StackPanel>
                 </Border>
+
+                <Expander Header="{DynamicResource DA_FullResponse}" Foreground="{StaticResource TextBrush}"
+                          Visibility="{Binding HasResults, Converter={StaticResource BoolToVis}}" Margin="0,14,0,10">
+                    <TextBox Text="{Binding StreamingResponse, Mode=OneWay}" TextWrapping="Wrap" IsReadOnly="True"
+                             Style="{StaticResource ModernTextBox}" VerticalScrollBarVisibility="Auto" MaxHeight="380"
+                             AutomationProperties.Name="{DynamicResource DA_FullResponse}" Margin="0,10,0,0"/>
+                </Expander>
 
                 <!-- Streaming Response (while analyzing) -->
                 <Border Background="{StaticResource SurfaceBrush}" 

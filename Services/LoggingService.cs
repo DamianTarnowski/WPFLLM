@@ -13,8 +13,7 @@ public class LoggingService : ILoggingService, IDisposable
 
     public LoggingService()
     {
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var logFolder = Path.Combine(appData, "WPFLLM", "logs");
+        var logFolder = Path.Combine(Models.ProfilePaths.Root, "logs");
         Directory.CreateDirectory(logFolder);
         
         var logFileName = $"wpfllm_{DateTime.Now:yyyy-MM-dd}.log";

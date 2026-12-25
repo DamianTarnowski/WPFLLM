@@ -1,0 +1,33 @@
+WPFLLM 2.0  /  Windows x64
+https://github.com/DamianTarnowski/WPFLLM
+
+Extract the entire ZIP into a new folder. Keep the DLL files beside WPFLLM.exe.
+
+Open demo.cmd starts WPFLLM.exe --demo with a temporary profile.
+In Sources, find "night arrivals 22:00", compare the highlighted sentence with the
+handbook, then choose Use in chat. The quote stays in the draft until you send it.
+The example requires no account, downloads or model. The demo profile is removed
+on normal exit. Use the normal profile for long-lived files and model downloads.
+For a silent startup and citation check, run WPFLLM.exe --check-demo. Exit code
+zero means the temporary sample reached a draft without a network request.
+
+WPFLLM.exe opens the normal library in %LOCALAPPDATA%\WPFLLM.
+If upgrading from 1.x, exit the old app and back up that folder first. Keep the
+backup private. Settings and chats are shared between normal installations.
+Choose Settings to select a language, a provider, a local model or LLM Memory.
+Review where the text goes before sending, indexing or analyzing documents.
+
+Guide     https://github.com/DamianTarnowski/WPFLLM/blob/main/docs/GUIDE.md
+Privacy   https://github.com/DamianTarnowski/WPFLLM/blob/main/PRIVACY.md
+
+Po polsku
+
+Wypakuj cały ZIP do nowego folderu. Pliki DLL zostaw obok WPFLLM.exe.
+Open demo.cmd otwiera tymczasowy profil. Aby zmienić język, wybierz Settings,
+potem Polski. W Źródłach wybierz Przykład i wyszukaj „nocne wejście 22:00”.
+Przycisk Wstaw do czatu dodaje cytat do szkicu. Samo wstawienie nic nie wysyła.
+Po zamknięciu aplikacji profil próbny jest usuwany.
+
+WPFLLM.exe otwiera zwykłą bibliotekę w %LOCALAPPDATA%\WPFLLM.
+Przed aktualizacją z wersji 1.x zamknij aplikację i zrób prywatną kopię tego folderu.
+Opis     https://github.com/DamianTarnowski/WPFLLM/blob/main/README.pl.md

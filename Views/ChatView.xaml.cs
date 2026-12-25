@@ -15,12 +15,17 @@ public partial class ChatView : UserControl
     {
         InitializeComponent();
         Loaded += OnLoaded;
+        Unloaded += (_, _) =>
+        {
+            if (DataContext is ChatViewModel vm) vm.Messages.CollectionChanged -= OnMessagesChanged;
+        };
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         if (DataContext is ChatViewModel vm)
         {
+            vm.Messages.CollectionChanged -= OnMessagesChanged;
             vm.Messages.CollectionChanged += OnMessagesChanged;
         }
     }
@@ -42,14 +47,12 @@ public partial class ChatView : UserControl
             SidebarColumn.Width = new GridLength(0);
             Sidebar.Visibility = Visibility.Collapsed;
             ToggleIcon.Text = "▶";
-            ToggleIcon.ToolTip = "Pokaż konwersacje";
         }
         else
         {
-            SidebarColumn.Width = new GridLength(280);
+            SidebarColumn.Width = new GridLength(244);
             Sidebar.Visibility = Visibility.Visible;
             ToggleIcon.Text = "◀";
-            ToggleIcon.ToolTip = "Ukryj konwersacje";
         }
     }
 

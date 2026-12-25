@@ -24,9 +24,10 @@ public class EncryptionService : IEncryptionService
     public EncryptionService()
     {
         _isEnabled = false;
-        InitializeMasterKey();
+        if (OperatingSystem.IsWindows()) InitializeMasterKey();
     }
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private void InitializeMasterKey()
     {
         try
@@ -62,8 +63,7 @@ public class EncryptionService : IEncryptionService
 
     private static string GetKeyPath()
     {
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        return Path.Combine(appData, "WPFLLM", ".keys", "master.key");
+        return Path.Combine(Models.ProfilePaths.Root, ".keys", "master.key");
     }
 
     public void SetEnabled(bool enabled)

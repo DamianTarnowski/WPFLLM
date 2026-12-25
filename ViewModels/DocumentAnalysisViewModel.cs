@@ -1,6 +1,5 @@
 using System.IO;
 using System.Collections.ObjectModel;
-using System.Text;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -67,58 +66,50 @@ public partial class DocumentAnalysisViewModel : ObservableObject
     [RelayCommand]
     private async Task AnalyzeAsync()
     {
-        if (string.IsNullOrWhiteSpace(InputText))
+        if (IsAnalyzing) return;
+        var submitted = InputText;
+        if (string.IsNullOrWhiteSpace(submitted))
         {
-            StatusText = "Please enter or import text to analyze.";
+            StatusText = GetLocalizedString("DA_PasteText");
             return;
         }
 
-        // Validate API configuration
-        var settings = await _settingsService.GetSettingsAsync();
-        if (string.IsNullOrWhiteSpace(settings.ApiKey))
-        {
-            WarningMessage = GetLocalizedString("Validation_NoApiKeyAnalysis");
-            HasWarning = true;
-            return;
-        }
-
-        HasWarning = false;
-        WarningMessage = string.Empty;
-
-        ClearResults();
+        using var request = new CancellationTokenSource();
+        _analysisCts = request;
         IsAnalyzing = true;
-        StatusText = "Analyzing document...";
-        _analysisCts = new CancellationTokenSource();
-
-        var responseBuilder = new StringBuilder();
-
         try
         {
-            await foreach (var chunk in _analysisService.AnalyzeStreamingAsync(InputText, _analysisCts.Token))
+            var settings = await _settingsService.GetSettingsAsync();
+            request.Token.ThrowIfCancellationRequested();
+            if (!settings.UseLocalLlm && string.IsNullOrWhiteSpace(settings.ApiKey))
             {
-                responseBuilder.Append(chunk);
-                StreamingResponse = responseBuilder.ToString();
+                WarningMessage = GetLocalizedString("Validation_NoApiKeyAnalysis");
+                HasWarning = true;
+                return;
             }
-
-            // Parse the complete response
-            var result = await _analysisService.AnalyzeAsync(InputText, _analysisCts.Token);
+            HasWarning = false;
+            WarningMessage = string.Empty;
+            ClearResults();
+            StatusText = GetLocalizedString("DA_Analyzing");
+            var result = await _analysisService.AnalyzeAsync(submitted, request.Token, text => StreamingResponse = text);
+            request.Token.ThrowIfCancellationRequested();
             ApplyResults(result);
             
             HasResults = true;
-            StatusText = $"Analysis complete in {result.Metrics.AnalysisTimeMs}ms";
+            StatusText = $"{GetLocalizedString("DA_Title")} · {result.Metrics.AnalysisTimeMs:N0} ms";
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
-            StatusText = "Analysis cancelled.";
+            StatusText = GetLocalizedString("Status_Ready");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            StatusText = $"Error: {ex.Message}";
+            StatusText = GetLocalizedString("Chat_RequestFailed");
         }
         finally
         {
+            if (!HasResults) StreamingResponse = string.Empty;
             IsAnalyzing = false;
-            _analysisCts?.Dispose();
             _analysisCts = null;
         }
     }
@@ -129,9 +120,18 @@ public partial class DocumentAnalysisViewModel : ObservableObject
         _analysisCts?.Cancel();
     }
 
+    partial void OnInputTextChanged(string value)
+    {
+        if (IsAnalyzing) return;
+        if (HasResults) ClearResults();
+        HasWarning = false;
+        StatusText = "";
+    }
+
     [RelayCommand]
     private void ImportFile()
     {
+        if (IsAnalyzing) return;
         var dialog = new OpenFileDialog
         {
             Filter = "Text files|*.txt;*.md;*.json;*.csv|All files|*.*",
@@ -155,6 +155,8 @@ public partial class DocumentAnalysisViewModel : ObservableObject
     [RelayCommand]
     private void Clear()
     {
+        if (IsAnalyzing) return;
+        HasWarning = false;
         InputText = string.Empty;
         ClearResults();
         StatusText = string.Empty;
@@ -165,8 +167,12 @@ public partial class DocumentAnalysisViewModel : ObservableObject
     {
         if (!string.IsNullOrEmpty(SuggestedResponse))
         {
-            System.Windows.Clipboard.SetText(SuggestedResponse);
-            StatusText = "Response copied to clipboard!";
+            try
+            {
+                Clipboard.SetText(SuggestedResponse);
+                StatusText = GetLocalizedString("DA_Copied");
+            }
+            catch (System.Runtime.InteropServices.COMException) { StatusText = GetLocalizedString("Sources_CopyError"); }
         }
     }
 
@@ -240,7 +246,8 @@ public class RedFlagViewModel
         RedFlagSeverity.Critical => "🔴",
         RedFlagSeverity.High => "🟠",
         RedFlagSeverity.Medium => "🟡",
-        _ => "🟢"
+        RedFlagSeverity.Low => "🟢",
+        _ => ""
     };
 
     public RedFlagViewModel(RedFlag flag)
@@ -255,7 +262,7 @@ public class ComplianceItemViewModel
     public string Requirement => Item.Requirement;
     public string Details => Item.Details;
     public bool IsMet => Item.IsMet;
-    public string StatusIcon => IsMet ? "✓" : "✗";
+    public string StatusIcon => Application.Current.TryFindResource(IsMet ? "DA_Met" : "DA_Unmet") as string ?? "";
     public string StatusColor => IsMet ? "#22C55E" : "#EF4444";
 
     public ComplianceItemViewModel(ComplianceItem item)

@@ -13,18 +13,31 @@ public partial class SettingsViewModel : ObservableObject
     private readonly IDatabaseService _databaseService;
     private readonly ILocalLlmService _localLlmService;
     private readonly ILocalizationService _localizationService;
-    private readonly IEncryptionService _encryptionService;
     private List<OpenRouterModel> _allModels = [];
+    private bool _loading = true;
     private List<SavedModel> _savedModels = [];
 
     [ObservableProperty]
     private string _apiKey = string.Empty;
 
+    [ObservableProperty] private bool _generateTitles;
+    [ObservableProperty] private bool _applyTitlesAutomatically;
+    [ObservableProperty] private bool _useMemoryServer;
+    [ObservableProperty] private string _memoryEndpoint = "";
+    [ObservableProperty] private string _memoryKey = "";
+    [ObservableProperty] private string _embeddingModel = "text-embedding-3-small";
+    [ObservableProperty] private int _evidenceBudget = 4096;
+
+    partial void OnMemoryEndpointChanged(string value)
+    {
+        if (!_loading) MemoryKey = "";
+    }
+
     [ObservableProperty]
     private string _apiEndpoint = "https://openrouter.ai/api/v1";
 
     [ObservableProperty]
-    private string _model = "openai/gpt-4o-mini";
+    private string _model = "openai/gpt-6-luna";
 
     [ObservableProperty]
     private double _temperature = 0.7;
@@ -110,19 +123,16 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private ObservableCollection<LanguageInfo> _availableLanguages = [];
 
-    [ObservableProperty]
-    private bool _encryptData;
 
     public ObservableCollection<string> NativeProviderNames { get; } = new(ApiProviders.GetProviderNames());
 
-    public SettingsViewModel(ISettingsService settingsService, IOpenRouterService openRouterService, IDatabaseService databaseService, ILocalLlmService localLlmService, ILocalizationService localizationService, IEncryptionService encryptionService)
+    public SettingsViewModel(ISettingsService settingsService, IOpenRouterService openRouterService, IDatabaseService databaseService, ILocalLlmService localLlmService, ILocalizationService localizationService)
     {
         _settingsService = settingsService;
         _openRouterService = openRouterService;
         _databaseService = databaseService;
         _localLlmService = localLlmService;
         _localizationService = localizationService;
-        _encryptionService = encryptionService;
         
         AvailableLanguages = new ObservableCollection<LanguageInfo>(_localizationService.AvailableLanguages);
         _ = InitializeAsync();
@@ -130,9 +140,9 @@ public partial class SettingsViewModel : ObservableObject
 
     private async Task InitializeAsync()
     {
-        await LoadSettingsAsync();
+        try { await LoadSettingsAsync(); } finally { _loading = false; }
         await LoadSavedModelsAsync();
-        await LoadModelsAsync();
+        // The catalogue is fetched only by the explicit Refresh command.
         UpdateProviderInfo();
         await CheckLocalLlmModelAsync();
     }
@@ -146,11 +156,18 @@ public partial class SettingsViewModel : ObservableObject
     private async Task LoadSettingsAsync()
     {
         var settings = await _settingsService.GetSettingsAsync();
-        ApiKey = settings.ApiKey;
-        ApiEndpoint = settings.ApiEndpoint;
-        Model = settings.Model;
         UseOpenRouter = settings.UseOpenRouter;
         NativeProvider = settings.NativeProvider;
+        ApiEndpoint = settings.ApiEndpoint;
+        ApiKey = settings.ApiKey;
+        GenerateTitles = settings.GenerateTitles;
+        ApplyTitlesAutomatically = settings.TitleMode == AiAutomationMode.AutoExecute;
+        UseMemoryServer = settings.UseMemoryServer;
+        MemoryEndpoint = settings.MemoryEndpoint;
+        MemoryKey = settings.MemoryKey;
+        EmbeddingModel = settings.EmbeddingModel;
+        EvidenceBudget = settings.EvidenceBudget;
+        Model = settings.Model;
         Temperature = settings.Temperature;
         MaxTokens = settings.MaxTokens;
         SystemPrompt = settings.SystemPrompt;
@@ -160,12 +177,6 @@ public partial class SettingsViewModel : ObservableObject
         UseLocalLlm = settings.UseLocalLlm;
         LocalLlmModel = settings.LocalLlmModel;
         SelectedLanguage = settings.Language;
-        EncryptData = settings.EncryptData;
-    }
-
-    partial void OnEncryptDataChanged(bool value)
-    {
-        _encryptionService.SetEnabled(value);
     }
 
     partial void OnSelectedLanguageChanged(string value)
@@ -225,8 +236,14 @@ public partial class SettingsViewModel : ObservableObject
         FilterModels();
     }
 
+    partial void OnApiEndpointChanged(string value)
+    {
+        if (!_loading) ApiKey = string.Empty;
+    }
+
     partial void OnUseOpenRouterChanged(bool value)
     {
+        if (_loading) return;
         if (value)
         {
             ApiEndpoint = ApiProviders.OpenRouterEndpoint;
@@ -241,6 +258,7 @@ public partial class SettingsViewModel : ObservableObject
 
     partial void OnNativeProviderChanged(string value)
     {
+        if (_loading) return;
         if (!UseOpenRouter)
         {
             ApiEndpoint = ApiProviders.GetEndpoint(value);
@@ -253,7 +271,7 @@ public partial class SettingsViewModel : ObservableObject
     {
         if (UseOpenRouter)
         {
-            ProviderDescription = "Jeden klucz API do 400+ modeli od wszystkich dostawców";
+            ProviderDescription = _localizationService.GetString("Settings_OpenRouterDesc");
             ProviderKeyUrl = "https://openrouter.ai/keys";
         }
         else if (ApiProviders.NativeProviders.TryGetValue(NativeProvider, out var info))
@@ -269,6 +287,12 @@ public partial class SettingsViewModel : ObservableObject
         {
             Model = UseOpenRouter ? SelectedModel.Id : SelectedModel.DirectApiId;
         }
+        else if (!UseOpenRouter && NativeProvider == "OpenAI" && Model.StartsWith("openai/", StringComparison.Ordinal))
+            Model = Model["openai/".Length..];
+        else if (UseOpenRouter && !Model.Contains('/'))
+            Model = "openai/gpt-6-luna";
+        else if (!UseOpenRouter)
+            Model = "";
     }
 
     partial void OnSelectedModelChanged(OpenRouterModel? value)
@@ -402,9 +426,15 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task SaveSettingsAsync()
     {
-        var settings = new AppSettings
+        var current = await _settingsService.GetSettingsAsync();
+        var settings = current with
         {
-            ApiKey = ApiKey,
+            ApiKey = ApiKey.Trim(),
+            MemoryEndpoint = MemoryEndpoint.Trim(),
+            MemoryKey = MemoryKey.Trim(),
+            UseMemoryServer = UseMemoryServer,
+            EmbeddingModel = EmbeddingModel?.Trim() ?? "",
+            EvidenceBudget = Math.Clamp(EvidenceBudget, 256, 32768),
             ApiEndpoint = ApiEndpoint,
             Model = Model,
             UseOpenRouter = UseOpenRouter,
@@ -412,17 +442,33 @@ public partial class SettingsViewModel : ObservableObject
             Temperature = Temperature,
             MaxTokens = MaxTokens,
             SystemPrompt = SystemPrompt,
-            UseRag = UseRag,
-            RagTopK = RagTopK,
-            RagMinSimilarity = RagMinSimilarity,
+            GenerateTitles = GenerateTitles,
+            TitleMode = ApplyTitlesAutomatically ? AiAutomationMode.AutoExecute : AiAutomationMode.Suggest,
             UseLocalLlm = UseLocalLlm,
             LocalLlmModel = LocalLlmModel,
-            Language = SelectedLanguage,
-            EncryptData = EncryptData
+            Language = SelectedLanguage
         };
 
-        await _settingsService.SaveSettingsAsync(settings);
-        StatusMessage = "Settings saved!";
+        if (settings.UseMemoryServer && (!ModelRouting.SafeEndpoint(settings.MemoryEndpoint) || string.IsNullOrEmpty(settings.MemoryKey)))
+        {
+            StatusMessage = "LLM Memory requires a server URL and a project key.";
+            return;
+        }
+        if (!UseLocalLlm && ModelRouting.Select(settings) is InvalidRoute problem)
+        {
+            StatusMessage = problem.Message;
+            return;
+        }
+        try
+        {
+            await _settingsService.SaveSettingsAsync(settings);
+        }
+        catch (Exception)
+        {
+            StatusMessage = "Could not save this Windows profile. The settings were not changed.";
+            return;
+        }
+        StatusMessage = "Settings saved.";
 
         await Task.Delay(2000);
         StatusMessage = string.Empty;
@@ -433,18 +479,19 @@ public partial class SettingsViewModel : ObservableObject
         IsLocalLlmModelDownloaded = await _localLlmService.IsModelDownloadedAsync(LocalLlmModel);
     }
 
-    [RelayCommand]
-    private async Task DownloadLocalLlmModelAsync()
+    [RelayCommand(IncludeCancelCommand = true)]
+    private async Task DownloadLocalLlmModelAsync(CancellationToken cancellationToken)
     {
         if (IsDownloadingModel) return;
         
         IsDownloadingModel = true;
-        DownloadProgress = "Starting download...";
+        DownloadProgress = _localizationService.GetString("Emb_Downloading");
         
         try
         {
             var progress = new Progress<(long downloaded, long total, string status)>(p =>
             {
+                if (!IsDownloadingModel || cancellationToken.IsCancellationRequested) return;
                 if (p.total > 0)
                 {
                     var percent = (double)p.downloaded / p.total * 100;
@@ -458,13 +505,17 @@ public partial class SettingsViewModel : ObservableObject
                 }
             });
 
-            await _localLlmService.DownloadModelAsync(LocalLlmModel, progress);
+            await _localLlmService.DownloadModelAsync(LocalLlmModel, progress, cancellationToken);
             IsLocalLlmModelDownloaded = true;
-            DownloadProgress = "Download complete!";
+            DownloadProgress = _localizationService.GetString("Settings_Ready");
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            DownloadProgress = "Error: " + ex.Message;
+            DownloadProgress = _localizationService.GetString("Download_Paused");
+        }
+        catch (Exception)
+        {
+            DownloadProgress = _localizationService.GetString("Download_Failed");
         }
         finally
         {

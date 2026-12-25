@@ -5,12 +5,15 @@ using System;
 namespace WPFLLM.Tests;
 
 [TestClass]
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
+[OSCondition(OperatingSystems.Windows)]
+    [TestCategory("WindowsProfile")]
 public class EncryptionTests
 {
     [TestMethod]
     public void EncryptionRoundtripTest()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows DPAPI is required.");
         
         var service = new EncryptionService();
         service.SetEnabled(true);

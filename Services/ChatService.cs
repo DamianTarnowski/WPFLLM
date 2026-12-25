@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using System.Text.Json;
 using WPFLLM.Models;
 
 namespace WPFLLM.Services;
@@ -47,9 +46,9 @@ public class ChatService : IChatService
         string userMessage,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        await _database.AddMessageAsync(conversationId, "user", userMessage);
-
+        cancellationToken.ThrowIfCancellationRequested();
         var settings = await _settingsService.GetSettingsAsync();
+        await _database.AddMessageAsync(conversationId, "user", userMessage);
         string? ragContext = null;
         int chunksFound = 0;
 
@@ -61,7 +60,7 @@ public class ChatService : IChatService
                 settings.RagMinSimilarity, 
                 settings.RagRetrievalMode,
                 settings.RrfK,
-                settings.HybridBalance);
+                settings.HybridBalance, cancellationToken);
             
             ragContext = retrievalResult.CombinedContext;
             chunksFound = retrievalResult.Chunks.Count;
@@ -73,6 +72,10 @@ public class ChatService : IChatService
         }
 
         var messages = await _database.GetMessagesAsync(conversationId);
+        cancellationToken.ThrowIfCancellationRequested();
+        // The selected provider can change while a hybrid lookup waits for its embedding.
+        if (!ReferenceEquals(settings, await _settingsService.GetSettingsAsync()))
+            throw new InvalidOperationException("Settings changed while preparing this message. Send again.");
 
         await foreach (var chunk in _llmService.StreamChatAsync(messages, ragContext, cancellationToken))
         {
@@ -82,11 +85,12 @@ public class ChatService : IChatService
 
     public async Task<List<MessageSearchResult>> SemanticSearchAsync(string query, int topK = 10, CancellationToken cancellationToken = default)
     {
-        var queryEmbedding = await _llmService.GetEmbeddingAsync(query, cancellationToken);
-        if (queryEmbedding.Length == 0) return [];
-
+        cancellationToken.ThrowIfCancellationRequested();
+        var index = new EmbeddingIndex(await _settingsService.GetSettingsAsync());
         var messagesWithEmbeddings = await _database.GetAllMessagesWithEmbeddingsAsync();
-        if (messagesWithEmbeddings.Count == 0) return [];
+        if (!messagesWithEmbeddings.Any(m => index.Read(m.Embedding) is not null)) return [];
+        var queryEmbedding = await index.EmbedAsync(_llmService, query, true, cancellationToken);
+        if (queryEmbedding.Length == 0) return [];
 
         var conversations = await _database.GetConversationsAsync();
         var convDict = conversations.ToDictionary(c => c.Id);
@@ -94,8 +98,9 @@ public class ChatService : IChatService
         var scored = new List<MessageSearchResult>();
         foreach (var msg in messagesWithEmbeddings)
         {
-            var embedding = JsonSerializer.Deserialize<float[]>(msg.Embedding!);
-            if (embedding != null)
+            cancellationToken.ThrowIfCancellationRequested();
+            var embedding = index.Read(msg.Embedding);
+            if (embedding?.Length == queryEmbedding.Length)
             {
                 var score = CosineSimilarity(queryEmbedding, embedding);
                 if (convDict.TryGetValue(msg.ConversationId, out var conv))
@@ -118,7 +123,9 @@ public class ChatService : IChatService
 
     public async Task GenerateMessageEmbeddingsAsync(IProgress<string>? progress = null, CancellationToken cancellationToken = default)
     {
-        var messages = await _database.GetMessagesWithoutEmbeddingsAsync();
+        cancellationToken.ThrowIfCancellationRequested();
+        var index = new EmbeddingIndex(await _settingsService.GetSettingsAsync());
+        var messages = await PendingMessagesAsync(index);
         progress?.Report($"Processing {messages.Count} messages...");
 
         for (int i = 0; i < messages.Count; i++)
@@ -128,14 +135,9 @@ public class ChatService : IChatService
             var msg = messages[i];
             progress?.Report($"Embedding message {i + 1}/{messages.Count}");
 
-            var embedding = await _llmService.GetEmbeddingAsync(msg.Content, cancellationToken);
-            if (embedding.Length > 0)
-            {
-                var embeddingJson = JsonSerializer.Serialize(embedding);
-                await _database.UpdateMessageEmbeddingAsync(msg.Id, embeddingJson);
-            }
-
-            await Task.Delay(50, cancellationToken); // Rate limiting
+            var embedding = await index.EmbedAsync(_llmService, msg.Content, false, cancellationToken);
+            if (embedding.Length == 0) throw new InvalidOperationException("No embedding provider is configured.");
+            await _database.UpdateMessageEmbeddingAsync(msg.Id, index.Encode(embedding), msg.Content);
         }
 
         progress?.Report("Done!");
@@ -143,8 +145,15 @@ public class ChatService : IChatService
 
     public async Task<int> GetMessagesWithoutEmbeddingsCountAsync()
     {
-        var messages = await _database.GetMessagesWithoutEmbeddingsAsync();
-        return messages.Count;
+        var index = new EmbeddingIndex(await _settingsService.GetSettingsAsync());
+        return (await PendingMessagesAsync(index)).Count;
+    }
+
+    private async Task<List<ChatMessage>> PendingMessagesAsync(EmbeddingIndex index)
+    {
+        var pending = await _database.GetMessagesWithoutEmbeddingsAsync();
+        pending.AddRange((await _database.GetAllMessagesWithEmbeddingsAsync()).Where(m => index.Read(m.Embedding) is null));
+        return pending;
     }
 
     public async Task<string> GenerateConversationTitleAsync(string userMessage, string assistantResponse, CancellationToken cancellationToken = default)
@@ -156,7 +165,7 @@ public class ChatService : IChatService
         };
 
         var titleBuilder = new System.Text.StringBuilder();
-        await foreach (var chunk in _llmService.StreamChatAsync(titlePrompt, null, cancellationToken))
+        await foreach (var chunk in _llmService.StreamForAsync(ModelTasks.Title, titlePrompt, null, cancellationToken))
         {
             titleBuilder.Append(chunk);
         }

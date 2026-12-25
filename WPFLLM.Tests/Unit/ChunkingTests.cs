@@ -30,21 +30,18 @@ public class ChunkingTests
     #region Basic Chunking Tests
 
     [TestMethod]
-    public void ChunkText_ShortText_BelowMinimum_ShouldReturnEmpty()
+    public void ChunkText_ShortText_ShouldRemainSearchable()
     {
-        // MinChunkChars = 100, so short text below threshold returns empty
         var text = "This is a short text.";
 
         var chunks = ChunkText(text);
 
-        // Short text below MinChunkChars threshold is not chunked
-        chunks.Should().BeEmpty();
+        chunks.Should().Equal(text);
     }
 
     [TestMethod]
     public void ChunkText_TextAboveMinimum_ShouldReturnSingleChunk()
     {
-        // Text above MinChunkChars = 100 should create a chunk
         var text = "This is a sufficiently long text that exceeds the minimum chunk size requirement of one hundred characters. " +
             "It contains enough content to be considered a valid chunk by the RAG system.";
 
@@ -225,7 +222,6 @@ public class ChunkingTests
     [TestMethod]
     public void ChunkText_RepeatedNewlines_ShouldNormalize()
     {
-        // Need content above MinChunkChars = 100 to create chunks
         var text = "First paragraph with enough content to meet the minimum chunk size requirement which is one hundred characters.\n\n\n\n\n\n" +
             "Second paragraph also with enough content to potentially create another chunk if needed by the algorithm.";
 
@@ -235,15 +231,13 @@ public class ChunkingTests
     }
 
     [TestMethod]
-    public void ChunkText_MinChunkSize_ShouldRespectMinimum()
+    public void ChunkText_TinyParagraphs_ShouldPreserveContent()
     {
-        // Very short paragraphs below MinChunkChars = 100 should return empty
         var text = "A.\n\nB.\n\nC.\n\nD.\n\nE.";
 
         var chunks = ChunkText(text);
 
-        // Short content below minimum threshold is not chunked
-        chunks.Should().BeEmpty();
+        chunks.Should().Equal(text);
     }
 
     #endregion

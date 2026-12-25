@@ -1,67 +1,44 @@
-# Privacy Policy for WPFLLM - AI Assistant
+# WPFLLM privacy and storage
 
-**Last updated: January 2, 2026**
+Version 2.0 · 25 December 2026 · [Guide](docs/GUIDE.md) · [Code](https://github.com/DamianTarnowski/WPFLLM)
 
-## Overview
+WPFLLM is a Windows desktop application by Damian Tarnowski. The normal profile belongs to the Windows user. No WPFLLM account is required. The application has no built-in analytics service. The network operations below depend on the features you choose.
 
-WPFLLM ("the App") is a desktop AI assistant application developed by Damian Tarnowski. This Privacy Policy explains how the App handles your data.
+## What stays on the computer
 
-## Data Collection
+The normal unpackaged app keeps its data under `%LOCALAPPDATA%\WPFLLM`.
 
-### What We DON'T Collect
-- The App does NOT collect any personal information
-- The App does NOT send telemetry or analytics data
-- The App does NOT track your usage
-- The App does NOT share your data with third parties
+| Location | Contents |
+| --- | --- |
+| `wpfllm.db` | Conversations, titles and their change history, imported text, filenames, search index, vectors, model choices and settings. |
+| `models` | Downloaded model files and partial transfers. |
+| `logs` | Local diagnostic events, including startup, shutdown and export counts. The app attempts to remove logs older than seven days at startup. |
 
-### What Stays on Your Device
-All data created and used by the App is stored **locally on your device**:
-- Chat conversations
-- Imported documents
-- Knowledge base embeddings
-- Application settings
-- API keys (stored locally, optionally encrypted)
+Newly saved API and project keys are protected with [Windows DPAPI](Services/ProfileCredentials.cs) for the current Windows user. Older plaintext values can be read for compatibility. Save the relevant settings again to protect the current value. Old files, SQLite free pages and existing backups can still contain previous values.
 
-## Third-Party Services
+**The library and chat exports are ordinary local data.** Key protection does not encrypt the database, conversations, source text, vectors, title log, clipboard or exported files. Restrict access to your computer and backups. Any program running under the same Windows account may be able to access local data.
 
-### OpenRouter API
-The App uses OpenRouter API to communicate with AI models (GPT-4, Claude, etc.). When you send a message:
-- Your message and conversation context are sent to OpenRouter
-- OpenRouter processes your request and returns AI responses
-- OpenRouter's privacy policy applies: https://openrouter.ai/privacy
+The example library uses separate temporary databases. `--demo` also uses a temporary application profile. The app attempts to remove these folders at normal exit. A crash or locked file can leave temporary files behind. Anything you explicitly export or copy remains outside that cleanup.
 
-You can review OpenRouter's data handling practices on their website.
+## When data leaves the computer
 
-### Local Embeddings
-When using local embedding models, all processing happens on your device. No data is sent to external servers.
+| Action | Destination and data |
+| --- | --- |
+| Import, keyword search, sample library | The app reads and searches text locally. No provider request is needed. |
+| Refresh the model catalog | OpenRouter receives a request for its public model list. |
+| Download a local model | Hugging Face and its download hosts receive requests for the selected package files. Model inference then runs locally. |
+| Search LLM Memory | Your configured server receives your project key and query. Preview, copy and draft actions verify a quoted range and can retrieve the full note. The connector does not create, change or remove server notes. |
+| Send to a remote chat provider | The selected service receives the prompt, conversation history and any included context, such as a pasted quote or retrieved passages. |
+| Analyze a document remotely | The service receives the text submitted for analysis and the analysis instructions. |
+| Remote embeddings | The configured embedding service receives the text you index and queries used for vector lookup. Keyword-only queries do not require embeddings. |
+| Optional AI titles | The selected chat model receives the first question and the start of the first reply in a separate request. Undo restores the previous title. It cannot retract a completed provider request. |
 
-## Data Storage
+A selected local chat model does not switch to a remote model on failure. LLM Memory, model downloads, catalog refresh and links you open remain separate network actions. The sidebar counts requests handled by the app's HTTP clients. It is not a network monitor for the whole computer.
 
-- All data is stored in a local SQLite database
-- Optional encryption is available for sensitive data
-- You can delete all data by removing the App's data folder
+Review your provider's terms and your server operator's retention settings before sending private material. The desktop app cannot delete a provider's records. An exported file can include private conversation text. Windows clipboard history or sync may retain copied content.
 
-## Your Rights
+## Managing your data
 
-You have full control over your data:
-- Export your conversations at any time
-- Delete individual conversations or all data
-- Disable/enable encryption as needed
+Delete individual documents or conversations in the application. Deleting a conversation also removes its title history. Removing an imported document leaves your original file untouched. Remove unwanted exports and backups separately. Close the app before copying or removing an entire profile. A profile restored on another Windows account can require fresh credentials.
 
-## Children's Privacy
-
-The App is not directed at children under 13 and does not knowingly collect data from children.
-
-## Changes to This Policy
-
-We may update this Privacy Policy from time to time. Updates will be posted on our GitHub repository.
-
-## Contact
-
-If you have questions about this Privacy Policy, contact us at:
-- Email: hdtdtr@gmail.com
-- GitHub: https://github.com/DamianTarnowski/WPFLLM
-
----
-
-© 2026 Damian Tarnowski. All rights reserved.
+For private questions, contact [Damian Tarnowski](mailto:hdtdtr@gmail.com). Keep real documents, keys, private server addresses and database files out of public issues.

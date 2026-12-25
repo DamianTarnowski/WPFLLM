@@ -1,6 +1,5 @@
 using System.IO;
 using System.Text;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
@@ -13,16 +12,17 @@ public class RagService : IRagService
 {
     private readonly IDatabaseService _database;
     private readonly ILlmService _llmService;
+    private readonly ISettingsService? _settings;
     
     // Chunking parameters - optimized for E5 embeddings (max 512 tokens ≈ 2000 chars)
     private const int MaxChunkChars = 1500;
     private const int ChunkOverlapChars = 200;
-    private const int MinChunkChars = 100;
 
-    public RagService(IDatabaseService database, ILlmService llmService)
+    public RagService(IDatabaseService database, ILlmService llmService, ISettingsService? settings = null)
     {
         _database = database;
         _llmService = llmService;
+        _settings = settings;
     }
 
     public async Task<RagDocument> AddDocumentAsync(string filePath)
@@ -45,9 +45,8 @@ public class RagService : IRagService
         if (string.IsNullOrWhiteSpace(content))
             throw new InvalidOperationException("File is empty or contains no readable text.");
         
-        var document = await _database.AddDocumentAsync(fileName, content);
         var chunks = ChunkText(content);
-        await _database.AddChunksAsync(document.Id, chunks);
+        var document = await _database.ImportDocumentAsync(fileName, content, chunks);
         
         return document;
     }
@@ -70,7 +69,7 @@ public class RagService : IRagService
         var sb = new StringBuilder();
         using var doc = WordprocessingDocument.Open(filePath, false);
         
-        var body = doc.MainDocumentPart?.Document.Body;
+        var body = doc.MainDocumentPart?.Document?.Body;
         if (body == null) return string.Empty;
         
         foreach (var para in body.Elements<Paragraph>())
@@ -85,7 +84,7 @@ public class RagService : IRagService
         return sb.ToString();
     }
     
-    private static string CleanText(string text)
+    internal static string CleanText(string text)
     {
         // Remove excessive whitespace
         text = Regex.Replace(text, @"\r\n|\r|\n", "\n");
@@ -98,45 +97,18 @@ public class RagService : IRagService
 
     public Task DeleteDocumentAsync(long documentId) => _database.DeleteDocumentAsync(documentId);
 
-    public async Task<string> GetRelevantContextAsync(string query, int topK = 3, double minSimilarity = 0.75)
-    {
-        var queryEmbedding = await _llmService.GetEmbeddingAsync(query);
-        if (queryEmbedding.Length == 0) return string.Empty;
+    public async Task<string> GetRelevantContextAsync(string query, int topK = 3, double minSimilarity = 0.75) =>
+        (await RetrieveAsync(query, topK, minSimilarity, RetrievalMode.Vector)).CombinedContext;
 
-        var allChunks = await _database.GetAllChunksAsync();
-        var chunksWithEmbeddings = allChunks
-            .Where(c => !string.IsNullOrEmpty(c.Embedding))
-            .ToList();
-
-        if (chunksWithEmbeddings.Count == 0) return string.Empty;
-
-        var scored = new List<(RagChunk Chunk, double Score)>();
-        foreach (var chunk in chunksWithEmbeddings)
-        {
-            var embedding = JsonSerializer.Deserialize<float[]>(chunk.Embedding!);
-            if (embedding != null)
-            {
-                var score = CosineSimilarity(queryEmbedding, embedding);
-                // Filter by minimum similarity threshold
-                if (score >= minSimilarity)
-                {
-                    scored.Add((chunk, score));
-                }
-            }
-        }
-
-        var topChunks = scored
-            .OrderByDescending(x => x.Score)
-            .Take(topK)
-            .Select(x => x.Chunk.Content);
-
-        return string.Join("\n\n---\n\n", topChunks);
-    }
+    private Task<AppSettings> ProfileAsync() => _settings?.GetSettingsAsync() ?? _database.GetSettingsAsync();
 
     public async Task GenerateEmbeddingsAsync(IProgress<string>? progress = null, CancellationToken cancellationToken = default)
     {
-        var allChunks = await _database.GetAllChunksAsync();
-        var chunksToProcess = allChunks.Where(c => string.IsNullOrEmpty(c.Embedding)).ToList();
+        cancellationToken.ThrowIfCancellationRequested();
+        var index = new EmbeddingIndex(await ProfileAsync());
+        // Capture the route on the caller's context before moving the SQLite scan off the dispatcher.
+        var allChunks = await Task.Run(_database.GetAllChunksAsync, cancellationToken).ConfigureAwait(false);
+        var chunksToProcess = allChunks.Where(c => index.Read(c.Embedding) is null).ToList();
 
         progress?.Report($"Processing {chunksToProcess.Count} chunks...");
 
@@ -147,99 +119,46 @@ public class RagService : IRagService
             var chunk = chunksToProcess[i];
             progress?.Report($"Embedding chunk {i + 1}/{chunksToProcess.Count}");
 
-            var embedding = await _llmService.GetEmbeddingAsync(chunk.Content, isQuery: false, cancellationToken);
+            var embedding = await index.EmbedAsync(_llmService, chunk.Content, isQuery: false, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             if (embedding.Length > 0)
             {
-                var embeddingJson = JsonSerializer.Serialize(embedding);
-                await _database.UpdateChunkEmbeddingAsync(chunk.Id, embeddingJson);
+                await _database.UpdateChunkEmbeddingAsync(chunk.Id, index.Encode(embedding), chunk.Content);
             }
 
-            await Task.Delay(100, cancellationToken); // Rate limiting
+            else
+                throw new InvalidOperationException("No embedding provider available. Choose local embeddings or use full-text search.");
         }
 
         progress?.Report("Done!");
     }
 
-    private static List<string> ChunkText(string text)
+    internal static List<string> ChunkText(string text)
     {
-        var chunks = new List<string>();
-        
-        // Split by paragraphs first (preserve semantic boundaries)
-        var paragraphs = text.Split(["\n\n"], StringSplitOptions.RemoveEmptyEntries);
-        var currentChunk = new StringBuilder();
-        
-        foreach (var para in paragraphs)
+        if (string.IsNullOrWhiteSpace(text)) return [];
+        List<string> chunks = [];
+        for (var start = 0; start < text.Length;)
         {
-            var trimmedPara = para.Trim();
-            if (string.IsNullOrWhiteSpace(trimmedPara)) continue;
-            
-            // If adding this paragraph exceeds max, save current chunk and start new
-            if (currentChunk.Length + trimmedPara.Length + 2 > MaxChunkChars && currentChunk.Length >= MinChunkChars)
+            var end = Math.Min(start + MaxChunkChars, text.Length);
+            if (end < text.Length)
             {
-                chunks.Add(currentChunk.ToString().Trim());
-                
-                // Start new chunk with overlap from end of previous
-                var overlapText = GetOverlapText(currentChunk.ToString(), ChunkOverlapChars);
-                currentChunk.Clear();
-                if (!string.IsNullOrEmpty(overlapText))
-                {
-                    currentChunk.Append(overlapText).Append(' ');
-                }
+                // Prefer a line, then a completed sentence or word. Bound unbroken OCR text too.
+                var lower = start + MaxChunkChars / 2;
+                var boundary = text.LastIndexOf('\n', end - 1, end - lower);
+                if (boundary < lower)
+                    boundary = text.LastIndexOfAny(['.', '!', '?', ' '], end - 1, end - lower);
+                if (boundary >= lower) end = boundary + 1;
+                if (char.IsHighSurrogate(text[end - 1]) && char.IsLowSurrogate(text[end])) end--;
             }
-            
-            // If single paragraph is too long, split by sentences
-            if (trimmedPara.Length > MaxChunkChars)
-            {
-                var sentences = SplitIntoSentences(trimmedPara);
-                foreach (var sentence in sentences)
-                {
-                    if (currentChunk.Length + sentence.Length + 1 > MaxChunkChars && currentChunk.Length >= MinChunkChars)
-                    {
-                        chunks.Add(currentChunk.ToString().Trim());
-                        var overlapText = GetOverlapText(currentChunk.ToString(), ChunkOverlapChars);
-                        currentChunk.Clear();
-                        if (!string.IsNullOrEmpty(overlapText))
-                        {
-                            currentChunk.Append(overlapText).Append(' ');
-                        }
-                    }
-                    currentChunk.Append(sentence).Append(' ');
-                }
-            }
-            else
-            {
-                currentChunk.Append(trimmedPara).Append("\n\n");
-            }
+
+            var chunk = text[start..end].Trim();
+            if (chunk.Length > 0) chunks.Add(chunk);
+            if (end == text.Length) break;
+            var next = end - ChunkOverlapChars;
+            if (char.IsLowSurrogate(text[next])) next++;
+            start = Math.Max(start + 1, next);
         }
-        
-        // Don't forget the last chunk
-        if (currentChunk.Length >= MinChunkChars)
-        {
-            chunks.Add(currentChunk.ToString().Trim());
-        }
-        
         return chunks;
-    }
-    
-    private static string GetOverlapText(string text, int maxChars)
-    {
-        if (text.Length <= maxChars) return text;
-        
-        // Try to break at sentence boundary
-        var lastPart = text[^maxChars..];
-        var sentenceEnd = lastPart.IndexOfAny(['.', '!', '?', '\n']);
-        if (sentenceEnd > 0 && sentenceEnd < lastPart.Length - 20)
-        {
-            return lastPart[(sentenceEnd + 1)..].Trim();
-        }
-        return lastPart.Trim();
-    }
-    
-    private static List<string> SplitIntoSentences(string text)
-    {
-        // Simple sentence splitting - handles . ! ? followed by space and capital letter
-        var sentences = Regex.Split(text, @"(?<=[.!?])\s+(?=[A-ZĄĆĘŁŃÓŚŹŻ])");
-        return sentences.Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
     }
 
     private static double CosineSimilarity(float[] a, float[] b)
@@ -275,8 +194,12 @@ public class RagService : IRagService
         CancellationToken cancellationToken = default)
     {
         // Convert balance to weights: 0=keyword only, 0.5=balanced, 1=vector only
-        var vectorWeight = hybridBalance * 2;
-        var keywordWeight = (1 - hybridBalance) * 2;
+        cancellationToken.ThrowIfCancellationRequested();
+        topK = Math.Clamp(topK, 1, 25);
+        rrfK = double.IsFinite(rrfK) ? Math.Clamp(rrfK, 1, 1000) : 60;
+        hybridBalance = double.IsFinite(hybridBalance) ? Math.Clamp(hybridBalance, 0, 1) : 0.5;
+        var vectorWeight = mode == RetrievalMode.Vector ? 1 : hybridBalance * 2;
+        var keywordWeight = mode == RetrievalMode.Keyword ? 1 : (1 - hybridBalance) * 2;
         
         var trace = new RagTrace 
         { 
@@ -299,31 +222,39 @@ public class RagService : IRagService
 
         var vectorResults = new List<(RagChunk Chunk, double Score)>();
         var keywordResults = new List<(RagChunk Chunk, double Score)>();
-        float[] queryEmbedding = [];
-        List<RagChunk> allChunks = [];
         
-        // Vector search with timing
-        if (mode is RetrievalMode.Vector or RetrievalMode.Hybrid)
+        if (string.IsNullOrWhiteSpace(query)) return (result, trace);
+
+        // A keyword-only route must never invoke an embedding provider.
+        if (vectorWeight > 0 && mode is RetrievalMode.Vector or RetrievalMode.Hybrid)
         {
-            queryEmbedding = await trace.MeasureAsync("EmbedQuery", async () => 
-                await _llmService.GetEmbeddingAsync(query, isQuery: true, cancellationToken));
-            
-            if (queryEmbedding.Length > 0)
+            var index = new EmbeddingIndex(await ProfileAsync());
+            var vectors = await trace.MeasureAsync("LoadChunks", async () =>
             {
-                allChunks = await trace.MeasureAsync("LoadChunks", async () => 
-                    await _database.GetAllChunksAsync());
-                result.Metrics.TotalChunksSearched = allChunks.Count;
-                
+                var all = await _database.GetAllChunksAsync();
+                result.Metrics.TotalChunksSearched = all.Count;
+                var usable = new List<(RagChunk Chunk, float[] Vector)>();
+                foreach (var chunk in all)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (index.Read(chunk.Embedding) is { } vector) usable.Add((chunk, vector));
+                }
+                return usable;
+            });
+            // A new library or a model switch cannot match anything in vector space yet.
+            // Avoid sending a query to the network when there is nothing to compare it to.
+            if (vectors.Count > 0)
+            {
+                var queryEmbedding = await trace.MeasureAsync("EmbedQuery", () =>
+                    index.EmbedAsync(_llmService, query, isQuery: true, cancellationToken));
                 trace.Measure("VectorSearch", () =>
                 {
-                    foreach (var chunk in allChunks.Where(c => !string.IsNullOrEmpty(c.Embedding)))
+                    foreach (var (chunk, embedding) in vectors)
                     {
-                        var embedding = JsonSerializer.Deserialize<float[]>(chunk.Embedding!);
-                        if (embedding != null)
-                        {
-                            var score = CosineSimilarity(queryEmbedding, embedding);
-                            vectorResults.Add((chunk, score));
-                        }
+                        cancellationToken.ThrowIfCancellationRequested();
+                        if (embedding.Length != queryEmbedding.Length) continue;
+                        var score = CosineSimilarity(queryEmbedding, embedding);
+                        if (double.IsFinite(score)) vectorResults.Add((chunk, score));
                     }
                 });
                 result.Metrics.VectorMatches = vectorResults.Count(v => v.Score >= minSimilarity);
@@ -331,7 +262,7 @@ public class RagService : IRagService
         }
 
         // Keyword search (FTS5) with timing
-        if (mode is RetrievalMode.Keyword or RetrievalMode.Hybrid)
+        if (keywordWeight > 0 && mode is RetrievalMode.Keyword or RetrievalMode.Hybrid)
         {
             keywordResults = await trace.MeasureAsync("KeywordSearch", async () => 
                 await _database.SearchChunksFtsAsync(query, topK * 3));
@@ -339,8 +270,7 @@ public class RagService : IRagService
             
             if (result.Metrics.TotalChunksSearched == 0)
             {
-                allChunks = await _database.GetAllChunksAsync();
-                result.Metrics.TotalChunksSearched = allChunks.Count;
+                result.Metrics.TotalChunksSearched = await _database.CountChunksAsync();
             }
         }
 
@@ -351,61 +281,45 @@ public class RagService : IRagService
             fusedResults = FuseResultsWithAllCandidates(vectorResults, keywordResults, mode, minSimilarity, rrfK, vectorWeight, keywordWeight);
         });
         
-        // Sort and select top K
-        var sortedResults = fusedResults
-            .OrderByDescending(x => x.FusedScore)
-            .ToList();
-        
-        var topResults = sortedResults.Take(topK).ToList();
-        var selectedIds = topResults.Select(r => r.ChunkId).ToHashSet();
-
-        // Build trace candidates (all evaluated chunks)
+        var ranked = fusedResults.OrderByDescending(x => x.FusedScore).ThenBy(x => x.ChunkId).ToList();
+        var shortlist = ranked.Take(topK * 2).ToList();
+        Dictionary<long, string> names = [];
+        List<RetrievedChunk> active = [];
+        var terms = EvidenceText.Terms(query);
+        foreach (var hit in shortlist)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!names.TryGetValue(hit.DocumentId, out var name))
+            {
+                if (await _database.GetDocumentNameAsync(hit.DocumentId) is not { } found) continue;
+                names[hit.DocumentId] = name = found;
+            }
+            var current = await _database.FindChunkAsync(hit.ChunkId);
+            if (current?.DocumentId != hit.DocumentId || current.Content != hit.Content || current.ChunkIndex != hit.ChunkIndex)
+                continue;
+            hit.DocumentName = name;
+            hit.MatchedTerms = [.. terms.Where(t => hit.Content.Contains(t, StringComparison.OrdinalIgnoreCase))];
+            active.Add(hit);
+        }
+        var budget = _settings is null ? 4096 : (await _settings.GetSettingsAsync()).EvidenceBudget;
+        var packet = PassageWindow.Pack(active, query, budget, topK);
+        var selected = packet.Items.ToDictionary(x => x.ChunkId);
         trace.Measure("BuildTrace", () =>
         {
-            int rank = 0;
-            foreach (var item in sortedResults.Take(topK * 2)) // Show top 2x candidates
+            foreach (var hit in active)
             {
-                rank++;
-                var preview = item.Content.Length > 400 
-                    ? item.Content[..400] + "…" 
-                    : item.Content;
-                
+                var included = selected.TryGetValue(hit.ChunkId, out var quote);
+                var preview = quote?.Text ?? hit.Content;
                 trace.Candidates.Add(new RagChunkCandidate(
-                    ChunkId: item.ChunkId,
-                    SourceName: item.DocumentName,
-                    Section: null,
-                    ChunkIndex: item.ChunkIndex,
-                    VectorScore: (float)item.VectorScore,
-                    KeywordScore: (float)item.KeywordScore,
-                    FinalScore: (float)item.FusedScore,
-                    TokenCount: tokenCounter.CountTokens(item.Content),
-                    Included: selectedIds.Contains(item.ChunkId),
-                    Preview: preview,
-                    MatchedTerms: item.MatchedTerms
-                ) { Rank = rank });
+                    hit.ChunkId, hit.DocumentName, null, hit.ChunkIndex, (float)hit.VectorScore,
+                    (float)hit.KeywordScore, (float)hit.FusedScore, tokenCounter.CountTokens(preview),
+                    included, preview, hit.MatchedTerms) { Rank = trace.Candidates.Count + 1 });
             }
         });
+        result.Evidence = packet;
+        result.Chunks = active.Where(c => selected.ContainsKey(c.ChunkId)).ToList();
+        result.Metrics.FinalResults = result.Chunks.Count;
 
-        // Enrich with document names
-        foreach (var item in topResults)
-        {
-            item.DocumentName = await _database.GetDocumentNameAsync(item.DocumentId) ?? "Unknown";
-        }
-
-        // Update candidate source names after enrichment
-        for (int i = 0; i < trace.Candidates.Count; i++)
-        {
-            var candidate = trace.Candidates[i];
-            var matchingResult = topResults.FirstOrDefault(r => r.ChunkId == candidate.ChunkId);
-            if (matchingResult != null && candidate.SourceName != matchingResult.DocumentName)
-            {
-                trace.Candidates[i] = candidate with { SourceName = matchingResult.DocumentName };
-            }
-        }
-
-        result.Chunks = topResults;
-        result.Metrics.FinalResults = topResults.Count;
-        
         // Calculate timing metrics
         var embeddingTime = trace.Timings.FirstOrDefault(t => t.Name == "EmbedQuery")?.ElapsedMs ?? 0;
         result.Metrics.EmbeddingTimeMs = embeddingTime;
@@ -484,68 +398,5 @@ public class RagService : IRagService
         return fusedScores.Values
             .Where(x => x.FusedScore > 0)
             .ToList();
-    }
-
-    private static List<RetrievedChunk> FuseResults(
-        List<(RagChunk Chunk, double Score)> vectorResults,
-        List<(RagChunk Chunk, double Score)> keywordResults,
-        RetrievalMode mode)
-    {
-        const double k = 60.0; // RRF constant
-        var fusedScores = new Dictionary<long, RetrievedChunk>();
-
-        // Process vector results
-        if (mode is RetrievalMode.Vector or RetrievalMode.Hybrid)
-        {
-            var ranked = vectorResults.OrderByDescending(x => x.Score).ToList();
-            for (int i = 0; i < ranked.Count; i++)
-            {
-                var (chunk, score) = ranked[i];
-                var rrfScore = 1.0 / (k + i + 1);
-                
-                if (!fusedScores.TryGetValue(chunk.Id, out var existing))
-                {
-                    existing = new RetrievedChunk
-                    {
-                        ChunkId = chunk.Id,
-                        DocumentId = chunk.DocumentId,
-                        Content = chunk.Content,
-                        ChunkIndex = chunk.ChunkIndex
-                    };
-                    fusedScores[chunk.Id] = existing;
-                }
-                
-                existing.VectorScore = score;
-                existing.FusedScore += rrfScore;
-            }
-        }
-
-        // Process keyword results
-        if (mode is RetrievalMode.Keyword or RetrievalMode.Hybrid)
-        {
-            var ranked = keywordResults.OrderByDescending(x => x.Score).ToList();
-            for (int i = 0; i < ranked.Count; i++)
-            {
-                var (chunk, score) = ranked[i];
-                var rrfScore = 1.0 / (k + i + 1);
-                
-                if (!fusedScores.TryGetValue(chunk.Id, out var existing))
-                {
-                    existing = new RetrievedChunk
-                    {
-                        ChunkId = chunk.Id,
-                        DocumentId = chunk.DocumentId,
-                        Content = chunk.Content,
-                        ChunkIndex = chunk.ChunkIndex
-                    };
-                    fusedScores[chunk.Id] = existing;
-                }
-                
-                existing.KeywordScore = score;
-                existing.FusedScore += rrfScore;
-            }
-        }
-
-        return fusedScores.Values.ToList();
     }
 }

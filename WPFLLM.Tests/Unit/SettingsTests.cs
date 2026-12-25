@@ -18,7 +18,7 @@ public class SettingsTests
         var settings = new AppSettings();
 
         settings.ApiEndpoint.Should().Be("https://openrouter.ai/api/v1");
-        settings.Model.Should().Be("openai/gpt-4o-mini");
+        settings.Model.Should().Be("openai/gpt-6-luna");
         settings.Temperature.Should().Be(0.7);
         settings.MaxTokens.Should().Be(4096);
         settings.UseRag.Should().BeFalse();

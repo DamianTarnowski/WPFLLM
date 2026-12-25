@@ -31,7 +31,8 @@ public enum RedFlagSeverity
     Low,
     Medium,
     High,
-    Critical
+    Critical,
+    Unknown
 }
 
 public class ComplianceItem

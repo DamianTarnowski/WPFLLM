@@ -7,7 +7,9 @@ public class RetrievalResult
 {
     public List<RetrievedChunk> Chunks { get; set; } = [];
     public RetrievalMetrics Metrics { get; set; } = new();
-    public string CombinedContext => string.Join("\n\n---\n\n", Chunks.Select(c => c.Content));
+    public EvidencePacket? Evidence { get; set; }
+    public string CombinedContext => Evidence is null ? string.Join("\n\n---\n\n", Chunks.Select(c => c.Content))
+        : Evidence.Items.Count == 0 ? "" : Evidence.ToJson();
 }
 
 /// <summary>

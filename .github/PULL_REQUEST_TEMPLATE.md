@@ -1,43 +1,11 @@
-## 📝 Description
+## What changed?
 
-Brief description of the changes in this PR.
+Describe the user-visible result and link the issue when applicable.
 
-## 🔗 Related Issue
+## Verification
 
-Fixes #(issue number)
+List the commands you ran, outcomes and any checks you skipped. For UI work, include a screenshot with the example library. For search changes, give the expected source, range and byte budget.
 
-## 🔄 Type of Change
+## Data handling
 
-- [ ] 🐛 Bug fix (non-breaking change that fixes an issue)
-- [ ] ✨ New feature (non-breaking change that adds functionality)
-- [ ] 💥 Breaking change (fix or feature that would cause existing functionality to change)
-- [ ] 📚 Documentation update
-- [ ] 🧹 Code refactoring (no functional changes)
-- [ ] 🧪 Test updates
-
-## ✅ Checklist
-
-- [ ] My code follows the project's code style
-- [ ] I have performed a self-review of my code
-- [ ] I have commented my code, particularly in hard-to-understand areas
-- [ ] I have updated the documentation accordingly
-- [ ] My changes generate no new warnings
-- [ ] I have added tests that prove my fix/feature works
-- [ ] All existing tests pass locally with my changes
-- [ ] Any dependent changes have been merged and published
-
-## 🧪 Testing
-
-Describe the tests you ran to verify your changes:
-
-```bash
-dotnet test
-```
-
-## 📸 Screenshots (if applicable)
-
-Add screenshots to help explain your changes.
-
-## 📋 Additional Notes
-
-Any additional information that reviewers should know.
+Describe any new network operation, profile change, upgrade step or rollback requirement. Keep credentials, private paths and user data out of the report.
