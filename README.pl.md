@@ -2,7 +2,7 @@
 
 **Znajdź fragment, sprawdź jego kontekst i wstaw cytat do rozmowy.** WPFLLM przeszukuje pliki na komputerze i czyta notatki z projektu [LLM Memory](https://github.com/DamianTarnowski/llm-memory). Na początek wystarczy Windows x64. Przykład działa bez konta, modelu i internetu.
 
-**[Pobierz wersję dla Windows x64](https://github.com/DamianTarnowski/WPFLLM/releases/download/v2.0.0/WPFLLM-v2.0.0-win-x64.zip)** · [Suma SHA-256](https://github.com/DamianTarnowski/WPFLLM/releases/download/v2.0.0/SHA256SUMS.txt) · [Prywatność](PRIVACY.md) · [English](README.md)
+**[Pobierz wersję dla Windows x64](https://github.com/DamianTarnowski/WPFLLM/releases/download/v2.0.0/WPFLLM-v2.0.0-win-x64.zip)** · [Suma SHA-256](https://github.com/DamianTarnowski/WPFLLM/releases/download/v2.0.0/SHA256SUMS.txt) · [Przykład w przeglądarce](#sprawdź-cytat-w-przeglądarce) · [Prywatność](PRIVACY.md) · [English](README.md)
 
 [![Polski widok Źródła z podświetloną instrukcją wejścia do obserwatorium po 22:00.](docs/assets/sources-pl.png)](docs/assets/sources-pl.png)
 
@@ -14,6 +14,24 @@
 4. Wybierz **Sprawdź ponownie**, a następnie **Wstaw do czatu**. Cytat z nazwą dokumentu i zakresem trafi do szkicu. Sam decydujesz, czy go wysłać.
 
 Profil demonstracyjny znika po zwykłym zamknięciu programu. Do pracy z własną biblioteką użyj `WPFLLM.exe`. Przed aktualizacją z wersji 1.x zamknij aplikację i zrób prywatną kopię folderu `%LOCALAPPDATA%\WPFLLM`. Pierwsze otwarcie może potrwać dłużej, bo program odbudowuje indeks tekstowy.
+
+## Sprawdź cytat w przeglądarce
+
+[![Wyszukiwanie „wejscie” zwraca oryginalną pisownię „wejście”. Cytat jest podświetlony w tekście przewodnika.](docs/assets/observatory-pl.png)](docs/observatory.html)
+
+Otwórz `docs/observatory.html` z tej gałęzi albo pobierz plik z GitHuba przyciskiem **Download raw file**. Wybierz **PL**. Strona działa bez internetu i zawiera dziesięć wyników z rzeczywistego wyszukiwania w przykładowych bibliotekach SQLite. Wersja dla Windows podlinkowana wyżej to wydanie 2.0.0. Poprawki wyszukiwania i nowy przykład są na tej gałęzi.
+
+**Sprawdź sam.** Przy limicie 256 bajtów nie mieści się żaden pasujący wiersz. Przy 320 zapytanie `wejscie` odnajduje instrukcję z oryginalnym słowem „wejście”. Przy 420 zmieści się też wskazówka o dzwonku. Wybierz **Porównaj ze źródłem**, żeby sprawdzić cytat na zapisanej kopii.
+
+Jeśli masz SDK .NET 11, uruchom wyszukiwanie od nowa w terminalu. Zacznij w katalogu głównym repozytorium.
+
+1. `cd tools/Passages`
+2. `dotnet run -- pl 320 wejscie`
+3. `dotnet run -- pl 420 wejscie --withdraw`
+
+Ostatnie polecenie usuwa dokument wyłącznie z tymczasowej biblioteki demonstracyjnej. Program sprawdza, czy poprzedni cytat utracił potwierdzenie. Przy kolejnym uruchomieniu przykładowa biblioteka powstaje od nowa.
+
+[Plik HTML](docs/observatory.html) · [Jak program wybiera wiersz](docs/PASSAGES.md#why-the-range-matters) · [Kod przykładu](tools/Passages/Program.cs)
 
 ## Pliki i wspólne notatki
 

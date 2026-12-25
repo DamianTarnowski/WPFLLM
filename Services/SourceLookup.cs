@@ -37,6 +37,7 @@ public sealed class SourceLookup(
             {
                 DocumentId = chunk.DocumentId, ChunkId = chunk.Id, DocumentName = name,
                 Content = chunk.Content, ChunkIndex = chunk.ChunkIndex, KeywordScore = score,
+                KeywordMatches = candidate.KeywordMatches,
             });
         }
         var packet = PassageWindow.Pack(ranked, query, budget);

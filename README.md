@@ -8,7 +8,7 @@
 [![SQLite](https://img.shields.io/badge/SQLite-FTS5-15527B)](docs/ARCHITECTURE.md)
 [![MIT](https://img.shields.io/badge/license-MIT-82651e)](LICENSE)
 
-**[Download for Windows x64](https://github.com/DamianTarnowski/WPFLLM/releases/download/v2.0.0/WPFLLM-v2.0.0-win-x64.zip)** · [Quick guide](docs/GUIDE.md) · [Connect LLM Memory](docs/MEMORY.md) · [Privacy](PRIVACY.md) · [Po polsku](README.pl.md)
+**[Download for Windows x64](https://github.com/DamianTarnowski/WPFLLM/releases/download/v2.0.0/WPFLLM-v2.0.0-win-x64.zip)** · [Browser example](#try-the-reader-in-a-browser) · [Quick guide](docs/GUIDE.md) · [Connect LLM Memory](docs/MEMORY.md) · [Privacy](PRIVACY.md) · [Po polsku](README.pl.md)
 
 [![WPFLLM searches three observatory notices. A highlighted passage in the handbook explains which gate to use after 22:00.](docs/assets/sources.png)](docs/GUIDE.md)
 
@@ -20,6 +20,16 @@
 4. Choose **Use in chat**. Edit the draft before sending it. This step works without a provider.
 
 Run `WPFLLM.exe` directly for your own library. **Upgrading from 1.x?** Close the old version and make a private backup of `%LOCALAPPDATA%\WPFLLM` first. The app updates the text index on first open. [Upgrade notes](docs/GUIDE.md#upgrade-from-1x) · [Release checksum](https://github.com/DamianTarnowski/WPFLLM/releases/download/v2.0.0/SHA256SUMS.txt)
+
+## Try the reader in a browser
+
+[![A three-letter search returns the observatory handbook. The matching line is highlighted in its full context.](docs/assets/observatory.png)](docs/observatory.html)
+
+Open `docs/observatory.html` from this branch or choose **Download raw file** on GitHub. All ten results come from the C# source reader and the sample SQLite library. The page works offline. This branch adds the portable example and improves the selection of complete lines for prefixes and accent matches. The Windows ZIP above is the existing 2.0.0 release.
+
+**Try it.** At 256 bytes, `gat` returns the shuttle notice. Select 320 to find the gate instructions, then 420 to read what to do at the gate. Switch to Polish and check the original spelling of “wejście” against the query `wejscie`.
+
+[Save the HTML](docs/observatory.html) · [Run a fresh search on the .NET 11 SDK](docs/PASSAGES.md#run-a-fresh-query) · [Verify the recording](docs/PASSAGES.md#check-the-recording)
 
 ## Choose where to search
 

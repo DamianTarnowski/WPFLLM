@@ -56,7 +56,7 @@ for view in (root / "Views").glob("*.xaml"):
         sys.exit(f"Unknown text resources in {view.name} for {sorted(unknown)}")
 locks = [root / "packages.lock.json"] + [p / "packages.lock.json" for p in
           (root / "Core", root / "WPFLLM.Tests", root / "LocalLlmTest",
-           root / "tools/WPFLLM.VisualChecks", root / "tools/WPFLLM.Kombajn")]
+           root / "tools/WPFLLM.VisualChecks", root / "tools/WPFLLM.Kombajn", root / "tools/Passages")]
 for lock in locks:
     graphs = json.loads(lock.read_text(encoding="utf-8-sig"))["dependencies"]
     desktop = lock.parent.name == "WPFLLM.VisualChecks" or lock.parent == root

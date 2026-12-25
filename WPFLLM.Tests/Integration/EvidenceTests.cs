@@ -143,6 +143,119 @@ public sealed class EvidenceTests
     }
 
     [TestMethod]
+    [DataRow("przystan", "Przystań")]
+    [DataRow("przys", "Przystań")]
+    [DataRow("szlak", "Szlakiem")]
+    [DataRow("zaba", "Z\u0307aba")]
+    [DataRow("wejscie", "wejście")]
+    public async Task SqliteMatchCanSupplyAShortExactSourceLine(string query, string spelling)
+    {
+        var prefix = "⚓ " + new string('x', 810) + "\r\n";
+        var line = $"Port_{spelling} • 22:00";
+        var content = prefix + line + "\r\n" + new string('z', 420);
+        await _database.ImportDocumentAsync("port.md", content, [content]);
+
+        // First establish what this SQLite build actually matched.
+        Assert.AreEqual(1, (await _database.SearchChunksFtsAsync(query)).Count);
+        var page = await _services.Lookup.FilesAsync(query, 320, default);
+        Assert.AreEqual("ok", page.Status);
+        var card = page.Items.Single();
+        Assert.AreEqual(prefix.Length, card.Start);
+        Assert.AreEqual(prefix.Length + line.Length, card.End);
+        Assert.AreEqual(content[card.Start..card.End], card.Text);
+        Assert.AreEqual(line, card.Text);
+        Assert.IsTrue(page.Bytes <= 320);
+        Assert.IsTrue(await _services.Lookup.CheckAsync(card, default) is SourceMatch);
+
+        var settings = await _services.Settings.GetSettingsAsync();
+        settings.EvidenceBudget = 320;
+        var (result, trace) = await _services.Rag.RetrieveWithTraceAsync(query, mode: RetrievalMode.Keyword);
+        Assert.AreEqual(line, result.Evidence!.Items.Single().Text);
+        var row = trace.Candidates.Single();
+        Assert.AreEqual(line, row.Preview);
+        Assert.IsTrue(row.MatchedTerms!.Contains(spelling));
+        Assert.IsTrue(Encoding.UTF8.GetByteCount(result.CombinedContext) <= 320);
+        Assert.AreEqual(0, _services.Status.NetworkCallCount);
+    }
+
+    [TestMethod]
+    public async Task SqliteMatchSkipsAnOversizedEarlierLineAndKeepsTheOriginalPunctuation()
+    {
+        const string shortLine = "🚲 Przystań [A] <wejście> — kierunek południe.";
+        var content = "Przystań " + new string('a', 560) + "\r\n\r\n" + shortLine + "\n" + new string('z', 600);
+        await _database.ImportDocumentAsync("rowery.md", content, [content]);
+
+        var result = await _services.Lookup.FilesAsync("przystan", 340, default);
+        var quote = result.Items.Single();
+        Assert.AreEqual(shortLine, quote.Text);
+        Assert.AreEqual(shortLine, content[quote.Start..quote.End]);
+        Assert.IsTrue(result.Bytes <= 340);
+        Assert.AreEqual(0, _services.Status.NetworkCallCount);
+    }
+
+    [TestMethod]
+    public async Task SqliteMatchStillPrefersTheFullLiteralPhraseOverAPrefix()
+    {
+        const string best = "Gate opens at 19:45.";
+        var content = "Gateway opens later.\n" + new string('m', 500) + "\n" + best;
+        var document = await _database.ImportDocumentAsync("door.md", content, [content]);
+        var page = await _services.Lookup.FilesAsync("gate", 320, default);
+        var quote = page.Items.Single();
+        Assert.AreEqual(best, quote.Text);
+        Assert.AreEqual(best, content[quote.Start..quote.End]);
+        await _database.DeleteDocumentAsync(document.Id);
+        Assert.IsTrue(await _services.Lookup.CheckAsync(quote, default) is SourceUnavailable);
+        Assert.AreEqual(0, _services.Status.NetworkCallCount);
+    }
+
+    [TestMethod]
+    [DataRow("przystan wejscie", "Przystań", "Przystań: wejście od północy.")]
+    [DataRow("przystan", "Przystankowy rozkład", "Przystań otwarta.")]
+    [DataRow("wejscie na przystan", "Uwaga na pogodę", "Wejście na Przystań")]
+    [DataRow("port przystan", "Port", "Port_Przystań")]
+    [DataRow("wejscie w przystan", "Warunki, wiatr, woda", "Przystań • wejście")]
+    [DataRow("wejscie lod", "Wejście wejście wejście", "Wejście i lodowisko")]
+    public async Task SqliteMatchRanksDistinctQueryWordsBeforeRepeatedPrefixes(string query, string first, string expected)
+    {
+        var text = first + "\n" + new string('x', 580) + "\n" + expected + "\n" + new string('y', 420);
+        await _database.ImportDocumentAsync("guide.md", text, [text]);
+        var page = await _services.Lookup.FilesAsync(query, 320, default);
+        Assert.AreEqual(expected, page.Items.Single().Text);
+        var settings = await _services.Settings.GetSettingsAsync();
+        settings.EvidenceBudget = 320;
+        var (result, trace) = await _services.Rag.RetrieveWithTraceAsync(
+            query, mode: RetrievalMode.Hybrid, hybridBalance: 0);
+        Assert.AreEqual(expected, result.Evidence!.Items.Single().Text);
+        var terms = trace.Candidates.Single().MatchedTerms!;
+        Assert.IsTrue(terms.Count > 0);
+        Assert.IsTrue(terms.All(word => expected.Contains(word, StringComparison.Ordinal)));
+        Assert.AreEqual(0, _services.Status.NetworkCallCount);
+    }
+
+    [TestMethod]
+    public async Task SqliteMatchTreatsAnInitialInAMultiwordQueryAsAWord()
+    {
+        await _database.ImportDocumentAsync("noise.md", "Wiatr wieje.", ["Wiatr wieje."]);
+        await _database.ImportDocumentAsync("exact.md", "Spotkanie w porcie.", ["Spotkanie w porcie."]);
+        var rows = await _database.SearchChunksFtsAsync("w przystan");
+        Assert.AreEqual("Spotkanie w porcie.", rows.Single().Chunk.Content);
+        Assert.AreEqual(2, (await _database.SearchChunksFtsAsync("w")).Count);
+    }
+
+    [TestMethod]
+    [DataRow("ż przystan", "Zima", "Dane ż")]
+    [DataRow("z\u0307 przystan", "Zima", "Dane ż")]
+    [DataRow("brama 2", "Godzina 22:00", "Wejście 2")]
+    public async Task SqliteMatchUsesAWholeSingleSymbolInLongerQueries(string query, string noise, string expected)
+    {
+        await _database.ImportDocumentAsync("noise.md", noise, [noise]);
+        await _database.ImportDocumentAsync("actual.md", expected, [expected]);
+        var hits = await _database.SearchChunksFtsAsync(query);
+        Assert.AreEqual(expected, hits.Single().Chunk.Content);
+        Assert.AreEqual(0, _services.Status.NetworkCallCount);
+    }
+
+    [TestMethod]
     public async Task KeywordRetrievalAndTraceDeliverTheSameEvidenceAndBudget()
     {
         const string line = "Gate 12 is open on Saturday.";

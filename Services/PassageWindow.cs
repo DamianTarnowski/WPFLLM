@@ -97,19 +97,18 @@ public static class PassageWindow
     {
         var text = note.Content;
         Passage? best = null;
-        var high = 0;
+        var matches = EvidenceText.MatchesFor(note, terms);
+        var nextMatch = 0;
+        var high = (Coverage: 0, Whole: 0);
         for (var start = 0; start < text.Length;)
         {
             var end = LineEnd(text, start);
             var line = text.AsSpan(start, end - start);
             var exact = phrase.Length > 0 && ContainsWhole(line, phrase);
-            var score = exact ? terms.Length + 1 : 0;
-            if (!exact)
-                foreach (var term in terms)
-                    if (ContainsWhole(line, term)) score++;
+            var score = EvidenceText.ScoreLine(matches, ref nextMatch, start, end);
 
             // A long or heavily escaped match must not hide a later line that fits.
-            if (score > high && Fit(start, end) is { } candidate)
+            if ((exact || score.CompareTo(high) > 0) && Fit(start, end) is { } candidate)
             {
                 if (exact) return candidate;
                 high = score;
@@ -117,7 +116,6 @@ public static class PassageWindow
             }
             start = SkipBreak(text, end);
         }
-        // When retrieval is semantic only, no individual line is known to support the query.
         return best ?? Fit(0, text.Length);
 
         Passage? Fit(int start, int end)

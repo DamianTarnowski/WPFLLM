@@ -15,4 +15,9 @@ public class RagChunk
     public string Content { get; set; } = string.Empty;
     public int ChunkIndex { get; set; }
     public string? Embedding { get; set; }
+
+    // Only present on a keyword lookup. These offsets are never persisted.
+    internal IReadOnlyList<KeywordMatch> KeywordMatches { get; init; } = [];
 }
+
+internal readonly record struct KeywordMatch(int Start, int End, int Term, bool Whole);

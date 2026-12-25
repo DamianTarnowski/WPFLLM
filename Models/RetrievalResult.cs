@@ -30,6 +30,7 @@ public class RetrievedChunk
     
     // For highlighting
     public List<string> MatchedTerms { get; set; } = [];
+    internal IReadOnlyList<KeywordMatch> KeywordMatches { get; set; } = [];
 }
 
 /// <summary>

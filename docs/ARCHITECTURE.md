@@ -20,6 +20,8 @@ Import extracts readable text, normalizes whitespace and splits the result into 
 
 FTS5 uses an external content table. An upgrade from the older schema builds the missing index once and installs insert, update and delete triggers. A lookup requires the parent document to exist. The client can therefore reject an orphan in an old database without deleting any data.
 
+[Keyword evidence](PASSAGES.md#why-the-range-matters) uses the matching token spans returned by FTS5. The reader validates the marked text against the indexed chunk before converting the positions to UTF-16. The spans are only attached to the current search. A comparison copy without combining accents helps assign words to query terms. The source text, byte accounting and verification still use the original characters.
+
 **Sources** uses the SQLite keyword index or an explicit text-mode request to LLM Memory. **Chat** can retrieve from the local library with keywords, vectors or reciprocal rank fusion. Each enabled list contributes its weight divided by `k + rank`, counting ranks from one. Vectors below the similarity threshold contribute zero. A query embedding is requested only when the chosen index has comparable vectors and a positive vector weight. [RagService](../Services/RagService.cs) records the candidates, scores, timing and selection.
 
 ## Evidence window

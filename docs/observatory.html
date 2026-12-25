@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Which gate stays open? · WPFLLM</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#172944;--quiet:#435874;--accent:#214ead;--line:#cbd6e6;--sky:#0e2043;--paper:#f2f5fb}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.53 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input{font:inherit}
+button{color:inherit;cursor:pointer}
+a{color:var(--accent);text-underline-offset:3px}
+button:focus-visible,input:focus-visible+span{outline:3px solid #9141ae;outline-offset:3px}
+h1,h2,h3,p{margin:0}
+.shell{width:min(1152px,calc(100% - 88px));margin:auto}
+header{background:#122449;position:relative;color:white;isolation:isolate;overflow:hidden}
+.sky{position:absolute;inset:0;z-index:-1;background:linear-gradient(104deg,#0d1d3d 15%,#192e60 66%,#345993 100%)}
+.sky svg{position:absolute;right:0;bottom:0;height:100%;width:min(61%,950px)}
+nav,.identity,.lang,.summary,.tagrow,.source-head,.action-row,footer{display:flex;align-items:center}
+nav{padding:1.35rem 0 1.65rem;justify-content:space-between}
+.identity{gap:.67rem;font-size:1.05rem;font-weight:720;letter-spacing:-.02em}
+.identity span{padding-left:.86rem;border-left:1px solid #6277a3;color:#c7d7ff;font-size:.92rem;font-weight:500;letter-spacing:0}
+.lang{border:1px solid #7790bf;background:#102448;border-radius:12px;padding:3px;gap:3px}
+.lang button{min-width:49px;min-height:40px;border-radius:8px;font-size:.9rem;font-weight:700;border:0;background:transparent;color:#e3edff}
+.lang button[aria-pressed=true]{background:#e5edff;color:#102448}
+.lang button:focus-visible{outline-color:#fecb70}
+.lang button[aria-pressed=false]:hover{background:#243e73}
+.title{padding-bottom:2.55rem;width:64%;max-width:692px}
+.kicker{font-size:.77rem;line-height:1.45;letter-spacing:.15em;font-weight:720;text-transform:uppercase;color:#b1ccff}
+h1{font-size:clamp(2rem,4vw,3.8rem);line-height:1.08;letter-spacing:-.042em;font-weight:705;max-width:19ch;margin:.5rem 0 .94rem;text-wrap:balance}
+.title p{color:#e0e9ff;max-width:54ch;font-size:1rem}
+main{padding-top:1.5rem}
+.card{background:white;border:1px solid var(--line);border-radius:18px;box-shadow:0 4px 12px #16356606;min-width:0}
+.controls{display:grid;grid-template-columns:1fr 2fr 1.12fr;gap:1.9rem;align-items:center;padding:1.18rem 1.55rem}
+.controls label,.caption,legend{font-size:.82rem;font-weight:660;letter-spacing:.012em;color:var(--quiet)}
+.search{display:flex;align-items:center;gap:.7rem;font-size:1.23rem;font-weight:650;margin-top:.38rem}
+.search svg{width:24px;color:var(--accent)}
+fieldset{padding:0;border:0;min-width:0;margin:0}
+legend{padding:0;margin:0 0 .48rem}
+.segments{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.36rem}
+.limit{position:relative;cursor:pointer}
+.limit input{position:absolute;opacity:0;width:1px;height:1px}
+.limit span{background:#f0f4fc;border:1px solid #d5deed;display:grid;place-items:center;min-height:44px;font-size:.98rem;font-variant-numeric:tabular-nums;font-weight:675;border-radius:10px;color:#294469}
+.limit:hover span{border-color:var(--accent)}
+.limit input:checked+span{background:#2253b9;color:white;border-color:#2253b9}
+.summary{gap:.45rem;justify-content:space-between;align-items:baseline;line-height:1.25;flex-wrap:wrap}
+#usage{font-size:1.18rem;font-variant-numeric:tabular-nums;letter-spacing:-.02em;font-weight:700}
+.meter{height:10px;background:#dfe7f3;border-radius:8px;overflow:hidden;margin:.73rem 0 .42rem}
+#bar{height:100%;background:#2863d6;border-radius:inherit}
+#omitted{font-size:.82rem;color:var(--quiet)}
+.panels{display:grid;grid-template-columns: .93fr 1.2fr;gap:1.3rem;align-items:start;margin-top:1.25rem}
+.pane{padding:1.5rem}
+h2{font-size:1.18rem;font-weight:705;line-height:1.38;letter-spacing:-.018em}
+h3{font-size:1.03rem;font-weight:670;overflow-wrap:anywhere}
+#quotes{display:grid;gap:.75rem;margin-top:1.1rem}
+.hit{width:100%;display:grid;gap:.76rem;text-align:left;background:white;border-radius:12px;border:1px solid #aebdd4;padding:1rem;overflow-wrap:anywhere;white-space:normal;min-height:48px}
+.hit:hover,.hit[aria-pressed=true]{border-color:#2a5dd1}
+.hit[aria-pressed=true]{background:#f0f5ff;box-shadow:inset 0 0 0 1px #2a5dd1}
+.hit .name{display:flex;align-items:center;gap:.55rem;color:#204eab;font-size:.86rem;font-weight:685}
+.ordinal{display:grid;place-items:center;background:#e3ebfd;color:#234694;min-width:24px;height:24px;border-radius:7px}
+.hit[aria-pressed=true] .ordinal{background:#234eac;color:#fff}
+.quote{font-size:1.04rem;line-height:1.56;font-weight:510;color:#122645;white-space:pre-wrap}
+.range{font:600 .85rem/1.45 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;color:#435978}
+.explain{color:var(--quiet);font-size:.92rem;margin-top:1.1rem}
+.source-head{gap:.8rem;flex-wrap:wrap;justify-content:space-between}
+.tagrow{gap:.53rem;border-block:1px solid #d9e1ee;padding:.8rem 0;margin-top:1rem;color:#254369}
+.tagrow svg{flex:none}
+.source-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.98rem;color:#3b4e6b;margin:1.05rem 0;line-height:1.66}
+mark{background:#ffe5a0;color:#382a11;border-radius:2px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.action-row{justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap;border-top:1px solid #d9e1ee;padding-top:1rem}
+#verify{background:#193965;color:#fff;padding:.64rem 1rem;border:1px solid #193965;border-radius:9px;font-weight:640;min-height:44px}
+#verify:hover{background:#244e88}
+#verify:disabled{background:#f2f5fb;border-color:#cdd7e7;color:#52637d;cursor:default}
+#verdict{font-weight:655;color:#176447;font-size:.9rem}
+.empty{padding:1.5rem 1.1rem;background:#fff7e2;border-radius:10px;color:#55441f}
+footer{padding:1.35rem .25rem 2rem;align-items:baseline;gap:1.1rem;justify-content:space-between;font-size:.87rem;color:var(--quiet)}
+footer p{max-width:87ch}
+.mono{font:600 .85rem/1.4 ui-monospace,Consolas,monospace;color:#345277;white-space:nowrap}
+[hidden]{display:none!important}
+@media(max-width:1060px){
+  .shell{width:calc(100% - 48px)}
+  .controls{grid-template-columns:.75fr 1.7fr 1fr;gap:1.25rem;padding:1rem 1.25rem}
+  .sky svg{width:60%}
+  .title{width:60%}
+  .pane{padding:1.22rem}
+}
+@media(max-width:855px){
+  .controls{grid-template-columns:1fr 1.5fr;gap:.88rem 1.35rem}
+  .controls fieldset{grid-row:2;grid-column:span 2}
+  .panels{grid-template-columns:1fr}
+  .title{width:60%}
+  .title p{max-width:35ch}
+  .sky svg{width:67%}
+  footer{flex-direction:column;gap:.65rem}
+}
+@media(max-width:630px){
+  .shell{width:calc(100% - 32px)}
+  .identity span{display:none}
+  nav{padding:.8rem 0 1.1rem}
+  .title{width:100%;padding-bottom:7.45rem}
+  h1{font-size:clamp(1.86rem,7.8vw,2.4rem);max-width:22ch;line-height:1.13}
+  .title p{font-size:.93rem;max-width:43ch}
+  .sky svg{width:100%;height:8.5rem}
+  main{padding-top:1rem}
+  .controls,.pane{padding:1rem}
+  .panels{margin-top:1rem;gap:1rem}
+  .controls{grid-template-columns:minmax(0,.82fr) minmax(0,1.05fr);gap:.8rem}
+  #usage{font-size:1.05rem}
+  .summary{gap:.1rem .5rem}
+  .search{font-size:1.05rem;gap:.4rem;overflow-wrap:anywhere}
+  .search svg{width:19px;flex-shrink:0}
+  .limit span{font-size:.91rem;min-height:43px}
+  .segments{gap:.23rem}
+  .hit{padding:.85rem}
+  .quote{font-size:1rem}
+}
+@media(max-width:355px){
+  .shell{width:calc(100% - 24px)}
+  .controls,.pane{padding:.85rem}
+  .limit span{font-size:.8rem}
+  .search svg{display:none}
+  .title{padding-bottom:6.6rem}
+  .sky svg{height:7.4rem}
+}
+@media(forced-colors:active){.limit input:checked+span,.hit[aria-pressed=true]{outline:3px solid Highlight;outline-offset:-4px}}
+</style>
+</head>
+<body>
+<header>
+<div aria-hidden="true" class="sky"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 350" preserveAspectRatio="xMaxYMax meet">
+<defs>
+<linearGradient id="slopes" x1="0" x2="0.8" y1="0" y2="1">
+ <stop stop-color="#6c92d0"/><stop offset="1" stop-color="#244177"/>
+</linearGradient>
+<linearGradient id="dome"><stop stop-color="#deebff"/><stop offset=".48" stop-color="#8cb0ef"/><stop offset="1" stop-color="#456dac"/></linearGradient>
+<linearGradient id="wall"><stop stop-color="#b2cbf6"/><stop offset="1" stop-color="#5275b0"/></linearGradient>
+<radialGradient id="haze"><stop stop-color="#7caff8" stop-opacity=".38"/><stop offset="1" stop-color="#6995ff" stop-opacity="0"/></radialGradient>
+<linearGradient id="fade"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".36" stop-color="white"/></linearGradient>
+<mask id="blend"><path d="M0 0h820v350H0z" fill="url(#fade)"/></mask>
+<g id="tree"><path d="M0 0-5 13h3l-6 10h4l-7 12h22L4 23h4L2 13h3Z"/><rect x="-1.5" y="33" width="3" height="9"/></g>
+<path id="star" d="M0-6 1.6-1.6 6 0 1.6 1.6 0 6-1.6 1.6-6 0-1.6-1.6Z"/>
+</defs>
+<g mask="url(#blend)">
+<ellipse cx="517" cy="205" rx="295" ry="192" fill="url(#haze)"/>
+<g fill="#e1edff">
+<circle cx="130" cy="102" r="1.5"/><circle cx="199" cy="86" r="1.8"/>
+<circle cx="287" cy="200" r="1.6"/><circle cx="232" cy="159" r="1"/>
+<circle cx="310" cy="82" r="1.2"/><circle cx="326" cy="53" r="1.6"/>
+<circle cx="382" cy="119" r="1.8"/><circle cx="507" cy="42" r="1.4"/>
+<circle cx="575" cy="106" r="1.4"/><circle cx="705" cy="98" r="1.5"/>
+<circle cx="482" cy="135" r="1.7"/><circle cx="810" cy="126" r="1.8"/>
+<circle cx="667" cy="76" r="1.6"/><circle cx="454" cy="37" r="1"/>
+<circle cx="367" cy="147" r="1.7"/><circle cx="519" cy="170" r="1.4"/>
+<circle cx="642" cy="105" r="1"/><circle cx="754" cy="189" r="1.2"/>
+<use href="#star" x="345" y="96"/><use href="#star" x="536" y="115"/>
+<use href="#star" x="664" y="143"/><use href="#star" x="233" y="60"/>
+</g>
+<g stroke="#c8dafb" fill="#c8dafb">
+<path stroke-opacity=".55" fill="none" d="m254 126 36 17 20-20 27 35 44 14"/>
+<circle cx="254" cy="126" r="2"/><circle cx="290" cy="143" r="2.8"/><circle cx="310" cy="123" r="2"/><circle cx="337" cy="158" r="2.3"/><circle cx="381" cy="172" r="1.7"/>
+</g>
+<circle cx="434" cy="94" r="45" fill="#ffe9ad" opacity=".06"/>
+<circle cx="434" cy="94" r="34" fill="#ffe9ad" opacity=".09"/>
+<path d="M430 68a27 27 0 1 0 30 39 25 25 0 0 1-30-39" fill="#ffe39b"/>
+<path d="M0 292 130 271 206 244 276 253 326 207 359 222 409 186 483 231 559 210 622 244 682 214 715 220 799 163 820 172V350H0Z" fill="url(#slopes)"/>
+<path fill="#8dabdc" opacity=".73" d="m379 208 30-22 44 26-21-5-23-10-9 10-7-2zm375-13 45-32 21 9v19l-16-16-20 16 6-9z"/>
+<path fill="#203f77" d="M0 303 112 291 220 262 292 282 385 246 456 264 568 237 646 261 745 229 820 217V350H0Z"/>
+<g fill="#1b3566">
+<use href="#tree" transform="translate(253 247) scale(1.3)"/>
+<use href="#tree" transform="translate(273 239) scale(1.5)"/>
+<use href="#tree" transform="translate(300 263) scale(.8)"/>
+<use href="#tree" transform="translate(765 205) scale(1.3)"/>
+<use href="#tree" transform="translate(795 196) scale(1.4)"/>
+</g>
+<path fill="#142d58" d="M0 316Q107 291 188 316L364 268 416 283 503 258 639 281 744 236 820 254V350H0Z"/>
+<!-- The telescope and the open slit in the dome -->
+<g stroke="#11274e" stroke-linejoin="round" stroke-width="3">
+<path d="M470 213a74 74 0 0 1 148 0Z" fill="url(#dome)"/>
+<path d="M498 213q7-56 46-74M592 213q-2-50-48-74" stroke="#345b99" fill="none" stroke-width="2"/>
+<path d="M516 213q1-49 35-73 16 2 28 8-26 15-30 65Z" fill="#19345f"/>
+<g transform="translate(535 196) rotate(-54)">
+<rect x="0" y="-10" width="85" height="20" rx="4" fill="#95bae9"/>
+<rect x="27" y="-13" width="65" height="26" rx="3" fill="#d2e4fa"/>
+<rect x="46" y="-13" width="7" height="26" fill="#668ec8"/>
+<rect x="81" y="-16" width="12" height="32" rx="2" fill="#ffc76c"/>
+</g>
+<path d="M461 219h166v65H461z" fill="url(#wall)"/>
+<path d="M611 247h69v39h-69z" fill="#5778ae"/>
+<path d="M616 236h59l16 13h-75z" fill="#203a68"/>
+<path d="M456 211h176v12H456z" fill="#254678"/>
+<path fill="#ffc56b" d="M478 239h17v18h-17zM510 239h17v18h-17zM573 239h17v18h-17zM631 259h14v14h-14zM651 259h14v14h-14z"/>
+<path fill="#18325f" d="M536 244a11 11 0 0 1 22 0v38h-22z"/>
+<path d="M542 246h10v13h-10z" fill="#ffe191" stroke-width="1"/>
+</g>
+<path d="M430 281h257l31 14H411z" fill="#4971ab"/>
+<path d="M0 350V324L171 305 244 321 357 278 463 286 546 282 667 291 820 271V350Z" fill="#0d2144"/>
+<path d="M541 282q-8 12-84 18-61 7 9 23 43 9-9 27h63q25-24-45-36-58-9 18-14 56-3 61-18" fill="#718fd2"/>
+<g fill="#0a1a39">
+<use href="#tree" transform="translate(384 218) scale(2.6)"/>
+<use href="#tree" transform="translate(343 249) scale(1.8)"/>
+<use href="#tree" transform="translate(411 244) scale(1.8)"/>
+<use href="#tree" transform="translate(705 215) scale(2.8)"/>
+<use href="#tree" transform="translate(753 175) scale(3.9)"/>
+<use href="#tree" transform="translate(796 216) scale(3.4)"/>
+</g>
+<path d="M0 345Q128 317 244 345L323 296 442 346 451 350H0ZM578 350Q620 306 740 305L820 291V350Z" fill="#0a1a39"/>
+<g fill="#ffda88"><circle cx="511" cy="291" r="2.8"/><circle cx="447" cy="310" r="3.3"/><circle cx="483" cy="335" r="4"/></g>
+</g>
+</svg></div>
+<div class="shell">
+<nav aria-label="WPFLLM">
+<div class="identity">
+<svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true" fill="none">
+<rect x="1" y="1" width="34" height="34" rx="10" fill="#3968d8"/>
+<path d="M7 11 12 25 17 15 22 25 28 11" stroke="white" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="27" cy="11" r="3" fill="#ffda86"/>
+</svg>WPFLLM<span id="section"></span>
+</div>
+<div class="lang" id="languages" role="group" aria-label="Language">
+<button id="en" lang="en" type="button" aria-label="English">EN</button>
+<button id="pl" lang="pl" type="button" aria-label="Polski">PL</button>
+</div>
+</nav>
+<div class="title">
+<div class="kicker" id="library"></div>
+<h1 id="question"></h1>
+<p id="intro"></p>
+</div>
+</div>
+</header>
+<main class="shell">
+<section class="controls card" aria-label="Query and byte budget" id="controls">
+<div>
+<div class="caption" id="query-label"></div>
+<div class="search">
+<svg viewBox="0 0 24 24" fill="none" stroke="#214ead" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+</svg><span id="query"></span>
+</div>
+</div>
+<fieldset>
+<legend id="budget"></legend>
+<div class="segments" id="choices"></div>
+</fieldset>
+<div role="status" aria-atomic="true">
+<div class="summary"><span class="caption" id="used"></span><span id="usage"></span></div>
+<div class="meter" aria-hidden="true"><div id="bar"></div></div>
+<p id="omitted"></p>
+</div>
+</section>
+<div class="panels">
+<section class="pane card">
+<h2 id="excerpts"></h2>
+<div id="quotes"></div>
+<p class="explain" id="hint"></p>
+</section>
+<section class="pane card" aria-labelledby="source-header">
+<div class="source-head"><h2 id="source-header"></h2><span class="range" id="location"></span></div>
+<div id="source">
+<div class="tagrow">
+<svg viewBox="0 0 24 24" fill="none" stroke="#335089" stroke-width="1.7" width="20" height="20" aria-hidden="true">
+<path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8M8 16h6"/></svg>
+<h3 id="filename"></h3>
+</div>
+<div class="source-text" id="original"></div>
+</div>
+<p id="missing" class="explain" hidden></p>
+<div class="action-row">
+<button type="button" id="verify"></button>
+<p id="verdict" role="status"></p>
+</div>
+</section>
+</div>
+</main>
+<footer class="shell">
+<p id="method"></p><span class="mono">SQLite FTS5 · UTF-8</span>
+</footer>
+<noscript><p>Enable JavaScript to inspect the recorded examples.</p></noscript>
+<script id="data" type="application/json">[{"language":"en","query":"gat","sources":[{"name":"Shuttle timetable.txt","content":"RIDGE OBSERVATORY  /  SHUTTLE TIMETABLE\n\nThe shuttle leaves the village square at 18:30 and 21:45. Allow fifteen minutes for the climb.\nNight arrivals should book the last return shuttle at reception before the tour begins.\nThe final service back to the village leaves the east gate at 01:15."},{"name":"Observatory handbook.md","content":"RIDGE OBSERVATORY  /  VISITOR HANDBOOK\n\nThe visitor centre opens at 18:00. Pick up a red torch and a printed map at reception before walking up to the dome.\nKeep the path beside the lower telescope clear for the instrument team. Parking is available below the stone steps.\n\nNight arrivals after 22:00 must use the east gate. The main gate closes at 22:00.\nRing the brass bell twice and wait for the guide before crossing the courtyard.\n\nThe east path is step-free. Visitors returning to the shuttle should leave by the same gate.\nPlease switch off white lights once the first observing session begins."}],"runs":[{"limit":256,"bytes":247,"omitted":1,"status":"ok","items":[{"source":0,"start":224,"end":292,"text":"The final service back to the village leaves the east gate at 01:15."}]},{"limit":320,"bytes":262,"omitted":1,"status":"ok","items":[{"source":1,"start":274,"end":355,"text":"Night arrivals after 22:00 must use the east gate. The main gate closes at 22:00."}]},{"limit":420,"bytes":343,"omitted":1,"status":"ok","items":[{"source":1,"start":274,"end":435,"text":"Night arrivals after 22:00 must use the east gate. The main gate closes at 22:00.\nRing the brass bell twice and wait for the guide before crossing the courtyard."}]},{"limit":640,"bytes":553,"omitted":0,"status":"ok","items":[{"source":1,"start":274,"end":435,"text":"Night arrivals after 22:00 must use the east gate. The main gate closes at 22:00.\nRing the brass bell twice and wait for the guide before crossing the courtyard."},{"source":0,"start":224,"end":292,"text":"The final service back to the village leaves the east gate at 01:15."}]},{"limit":1024,"bytes":899,"omitted":0,"status":"ok","items":[{"source":1,"start":157,"end":435,"text":"Keep the path beside the lower telescope clear for the instrument team. Parking is available below the stone steps.\n\nNight arrivals after 22:00 must use the east gate. The main gate closes at 22:00.\nRing the brass bell twice and wait for the guide before crossing the courtyard."},{"source":0,"start":0,"end":292,"text":"RIDGE OBSERVATORY  /  SHUTTLE TIMETABLE\n\nThe shuttle leaves the village square at 18:30 and 21:45. Allow fifteen minutes for the climb.\nNight arrivals should book the last return shuttle at reception before the tour begins.\nThe final service back to the village leaves the east gate at 01:15."}]}]},{"language":"pl","query":"wejscie","sources":[{"name":"Przewodnik po obserwatorium.md","content":"OBSERWATORIUM NA GRANI  /  PRZEWODNIK\n\nRecepcj\u0119 otwieramy o 18.00. Przed wyj\u015Bciem do kopu\u0142y odbierz czerwon\u0105 latark\u0119 i papierow\u0105 map\u0119.\nZostaw wolne przej\u015Bcie przy dolnym teleskopie. Parking znajduje si\u0119 poni\u017Cej kamiennych schod\u00F3w.\n\nNocne wej\u015Bcie po 22:00 prowadzi przez wschodni\u0105 bram\u0119. G\u0142\u00F3wn\u0105 bram\u0119 zamykamy o 22:00.\nZadzwo\u0144 dwa razy i poczekaj na przewodnika przed wej\u015Bciem na dziedziniec.\n\nWschodnia \u015Bcie\u017Cka nie ma schod\u00F3w. Po pokazie wr\u00F3\u0107 t\u0105 sam\u0105 drog\u0105 do autobusu."},{"name":"Rozk\u0142ad autobus\u00F3w.txt","content":"Autobus wyrusza z rynku o 18:30 i 21:45. Podr\u00F3\u017C trwa pi\u0119tna\u015Bcie minut.\nNocne wej\u015Bcie wymaga wcze\u015Bniejszej rezerwacji miejsca w autobusie powrotnym.\nOstatni autobus odje\u017Cd\u017Ca spod wschodniej bramy o 01:15."}],"runs":[{"limit":256,"bytes":52,"omitted":2,"status":"budget_too_small","items":[]},{"limit":320,"bytes":280,"omitted":1,"status":"ok","items":[{"source":0,"start":232,"end":317,"text":"Nocne wej\u015Bcie po 22:00 prowadzi przez wschodni\u0105 bram\u0119. G\u0142\u00F3wn\u0105 bram\u0119 zamykamy o 22:00."}]},{"limit":420,"bytes":357,"omitted":1,"status":"ok","items":[{"source":0,"start":232,"end":391,"text":"Nocne wej\u015Bcie po 22:00 prowadzi przez wschodni\u0105 bram\u0119. G\u0142\u00F3wn\u0105 bram\u0119 zamykamy o 22:00.\nZadzwo\u0144 dwa razy i poczekaj na przewodnika przed wej\u015Bciem na dziedziniec."}]},{"limit":640,"bytes":637,"omitted":0,"status":"ok","items":[{"source":0,"start":232,"end":391,"text":"Nocne wej\u015Bcie po 22:00 prowadzi przez wschodni\u0105 bram\u0119. G\u0142\u00F3wn\u0105 bram\u0119 zamykamy o 22:00.\nZadzwo\u0144 dwa razy i poczekaj na przewodnika przed wej\u015Bciem na dziedziniec."},{"source":1,"start":71,"end":203,"text":"Nocne wej\u015Bcie wymaga wcze\u015Bniejszej rezerwacji miejsca w autobusie powrotnym.\nOstatni autobus odje\u017Cd\u017Ca spod wschodniej bramy o 01:15."}]},{"limit":1024,"bytes":816,"omitted":0,"status":"ok","items":[{"source":0,"start":135,"end":391,"text":"Zostaw wolne przej\u015Bcie przy dolnym teleskopie. Parking znajduje si\u0119 poni\u017Cej kamiennych schod\u00F3w.\n\nNocne wej\u015Bcie po 22:00 prowadzi przez wschodni\u0105 bram\u0119. G\u0142\u00F3wn\u0105 bram\u0119 zamykamy o 22:00.\nZadzwo\u0144 dwa razy i poczekaj na przewodnika przed wej\u015Bciem na dziedziniec."},{"source":1,"start":0,"end":203,"text":"Autobus wyrusza z rynku o 18:30 i 21:45. Podr\u00F3\u017C trwa pi\u0119tna\u015Bcie minut.\nNocne wej\u015Bcie wymaga wcze\u015Bniejszej rezerwacji miejsca w autobusie powrotnym.\nOstatni autobus odje\u017Cd\u017Ca spod wschodniej bramy o 01:15."}]}]}]</script>
+<script>
+'use strict';
+const recordings = JSON.parse(document.getElementById('data').textContent);
+const copy = {
+  en: {
+    section:'Source reader', library:'Ridge Observatory',
+    question:'Which gate is open after 22:00?',
+    intro:'Change the byte limit to see which lines from the observatory notices fit in a chat request.',
+    languages:'Language', controls:'Search and budget', query:'Search prefix', budget:'Evidence limit in bytes',
+    used:'Payload', omitted:n=>n===0?'All chunks included':n===1?'1 chunk omitted':n+' chunks omitted',
+    excerpts:'Returned passages', source:'Indexed text', verify:'Compare with source',
+    good:'Exact match', bad:'The text has changed',
+    empty:'No complete matching line fits. The empty result still takes a few bytes.',
+    missing:'There is no passage to compare at this limit.',
+    noRoom:'Try 320 bytes to reveal the gate instructions.',
+    small:'The timetable fits first. It describes the return shuttle. Try 320 bytes to find the entry instructions.',
+    medium:'The handbook identifies the gate. Try 420 bytes to include the next instruction.',
+    large:'The next line tells visitors how to signal the guide. Try 640 bytes to see a second source.',
+    both:'Select a passage to see its exact position in the indexed text.',
+    method:'Recorded by the WPFLLM C# client using a temporary SQLite library. The limit covers the UTF-8 evidence packet, including its metadata. Source positions count UTF-16 units. Choose PL for a different query and library.',
+    showing:(i,n)=>'Show passage '+i+' of '+n
+  },
+  pl: {
+    section:'Podgląd źródeł', library:'Obserwatorium na Grani',
+    question:'Którą bramą wejść po 22:00?',
+    intro:'Zmień limit bajtów i sprawdź, które wiersze z ogłoszeń obserwatorium zmieszczą się w wiadomości do czatu.',
+    languages:'Język', controls:'Wyszukiwanie i limit', query:'Szukane słowo', budget:'Limit danych w bajtach',
+    used:'Wykorzystano', omitted:n=>n===0?'Bez pominięć':n===1?'Pominięto 1 fragment':'Pominięto '+n+' fragmenty',
+    excerpts:'Znalezione cytaty', source:'Tekst w bibliotece', verify:'Porównaj ze źródłem',
+    good:'Tekst jest zgodny', bad:'Tekst się zmienił',
+    empty:'Żaden pasujący wiersz nie mieści się w całości. Pusta odpowiedź też zajmuje trochę miejsca.',
+    missing:'Przy tym limicie nie ma cytatu do porównania.',
+    noRoom:'Zwiększ limit do 320 bajtów, żeby poznać właściwą bramę.',
+    small:'Zmieścił się rozkład autobusów. Zwiększ limit do 320 bajtów, żeby sprawdzić, którędy wejść.',
+    medium:'Przewodnik podaje nazwę bramy. Przy 420 bajtach zmieści się też kolejna instrukcja.',
+    large:'Następny wiersz podpowiada, jak wezwać przewodnika. Wybierz 640 bajtów, aby zobaczyć drugie źródło.',
+    both:'Wybierz cytat, aby zobaczyć, z którego miejsca w tekście pochodzi.',
+    method:'Wyniki pochodzą z rzeczywistego wyszukiwania WPFLLM w tymczasowej bibliotece SQLite. Limit obejmuje cały pakiet UTF-8 wraz z metadanymi. Pozycje w źródle liczymy w jednostkach UTF-16. Wybierz EN, aby zmienić bibliotekę i zapytanie.',
+    showing:(i,n)=>'Pokaż cytat '+i+' z '+n
+  }
+};
+const el = id => document.getElementById(id);
+const show = (id, value) => { el(id).textContent = value; };
+const span = (text, css) => {
+  const node = document.createElement('span');
+  node.className = css;
+  node.textContent = text;
+  return node;
+};
+let language = location.hash === '#pl' ? 'pl' : 'en';
+let limit = 320;
+let selected = 0;
+const example = () => recordings.find(r => r.language === language);
+const run = () => example().runs.find(r => r.limit === limit);
+const range = item => 'UTF-16 ['+item.start+', '+item.end+')';
+function selectPassage(index) {
+  selected = index;
+  const item = run().items[index];
+  show('verdict','');
+  el('verify').disabled = !item;
+  el('source').hidden = !item;
+  el('missing').hidden = !!item;
+  const original = el('original');
+  original.replaceChildren();
+  show('location','');
+  if (!item) { show('filename',''); return; }
+  for(const [i,button] of Array.from(el('quotes').children).entries())
+    button.setAttribute('aria-pressed',String(i===index));
+  const source = example().sources[item.source];
+  show('filename',source.name);
+  show('location',range(item));
+  const mark = document.createElement('mark');
+  mark.textContent = source.content.slice(item.start,item.end);
+  original.append(source.content.slice(0,item.start),mark,source.content.slice(item.end));
+}
+function render() {
+  const strings = copy[language];
+  const measurement = run();
+  show('usage',measurement.bytes+' / '+measurement.limit+' B');
+  el('bar').style.width = (measurement.bytes / measurement.limit * 100)+'%';
+  show('omitted',strings.omitted(measurement.omitted));
+  const quotes = el('quotes');
+  quotes.replaceChildren();
+  let hint = strings.noRoom;
+  if (measurement.items.length===0) {
+    quotes.append(span(strings.empty,'empty'));
+  } else {
+    hint = measurement.items.length>1 ? strings.both : limit===256 ? strings.small : limit===320 ? strings.medium : strings.large;
+    measurement.items.forEach((item,index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'hit';
+      const name = span('','name');
+      const marker = span(String(index+1),'ordinal');
+      marker.setAttribute('aria-hidden','true');
+      name.append(marker,example().sources[item.source].name);
+      button.append(name,span(item.text,'quote'),span(range(item),'range'));
+      button.setAttribute('aria-controls','source');
+      button.title = strings.showing(index+1,measurement.items.length);
+      button.addEventListener('click',()=>selectPassage(index));
+      quotes.append(button);
+    });
+  }
+  show('hint',hint);
+  selectPassage(0);
+}
+function setLanguage(lang) {
+  language = lang;
+  const strings = copy[language];
+  document.documentElement.lang = lang;
+  document.title = strings.question+' · WPFLLM';
+  for (const id of ['section','library','question','intro','budget','used','excerpts','verify','missing','method'])
+    show(id,strings[id]);
+  for (const id of ['languages','controls']) el(id).setAttribute('aria-label',strings[id]);
+  for (const choice of ['pl','en']) el(choice).setAttribute('aria-pressed',String(choice===lang));
+  show('query-label',strings.query);
+  show('query',example().query);
+  show('source-header',strings.source);
+  el('choices').replaceChildren();
+  for(const item of example().runs) {
+    const label = document.createElement('label');
+    label.className = 'limit';
+    const radio = document.createElement('input');
+    radio.type='radio';
+    radio.name='limit';
+    radio.value=String(item.limit);
+    radio.checked=item.limit===limit;
+    radio.addEventListener('change',()=>{
+      if(radio.checked) { limit=item.limit; render(); }
+    });
+    label.append(radio,span(String(item.limit),''));
+    el('choices').append(label);
+  }
+  render();
+}
+for (const lang of ['en','pl']) el(lang).addEventListener('click',()=>{
+  if (language === lang) return;
+  setLanguage(lang);
+  location.hash = lang;
+});
+addEventListener('hashchange',()=>{
+  const desired = location.hash === '#pl' ? 'pl' : 'en';
+  if (language !== desired) setLanguage(desired);
+});
+el('verify').addEventListener('click',()=>{
+  const item = run().items[selected];
+  if (!item) return;
+  const source = example().sources[item.source].content;
+  const valid = source.slice(item.start,item.end)===item.text &&
+    el('original').querySelector('mark').textContent===item.text &&
+    el('quotes').children[selected].querySelector('.quote').textContent===item.text;
+  show('verdict',valid ? copy[language].good : copy[language].bad);
+});
+setLanguage(language);
+</script>
+</body>
+</html>

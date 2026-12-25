@@ -298,7 +298,6 @@ public class RagService : IRagService
             if (current?.DocumentId != hit.DocumentId || current.Content != hit.Content || current.ChunkIndex != hit.ChunkIndex)
                 continue;
             hit.DocumentName = name;
-            hit.MatchedTerms = [.. terms.Where(t => hit.Content.Contains(t, StringComparison.OrdinalIgnoreCase))];
             active.Add(hit);
         }
         var budget = _settings is null ? 4096 : (await _settings.GetSettingsAsync()).EvidenceBudget;
@@ -310,6 +309,7 @@ public class RagService : IRagService
             {
                 var included = selected.TryGetValue(hit.ChunkId, out var quote);
                 var preview = quote?.Text ?? hit.Content;
+                hit.MatchedTerms = EvidenceText.MatchedWords(hit, quote, terms);
                 trace.Candidates.Add(new RagChunkCandidate(
                     hit.ChunkId, hit.DocumentName, null, hit.ChunkIndex, (float)hit.VectorScore,
                     (float)hit.KeywordScore, (float)hit.FusedScore, tokenCounter.CountTokens(preview),
@@ -389,6 +389,8 @@ public class RagService : IRagService
                     fusedScores[chunk.Id] = existing;
                 }
                 
+                if (existing.Content == chunk.Content && existing.DocumentId == chunk.DocumentId && existing.ChunkIndex == chunk.ChunkIndex)
+                    existing.KeywordMatches = chunk.KeywordMatches;
                 existing.KeywordScore = score;
                 existing.FusedScore += rrfScore;
             }

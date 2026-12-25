@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A keyword match can now select a complete line when the query uses a prefix or SQLite matches a word with an accent. Quoted text and offsets still refer to the indexed original.
+- Multiword searches match a single letter or digit as a word. When several lines fit, the source reader prefers a literal phrase, then coverage of distinct terms and whole words.
+- Added a [portable example](docs/PASSAGES.md), a bilingual offline page and a check against both SQLite libraries.
+
 ## 2.0.0 · 25 December 2026
 
 [Release](https://github.com/DamianTarnowski/WPFLLM/releases/tag/v2.0.0) · [Upgrade guide](docs/GUIDE.md#upgrade-from-1x) · [Changes since 1.0.2](https://github.com/DamianTarnowski/WPFLLM/compare/9e9f622...v2.0.0)

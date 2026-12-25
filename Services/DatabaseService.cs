@@ -509,11 +509,17 @@ public partial class DatabaseService : IDatabaseService
         var command = connection.CreateCommand();
         
         // Escape FTS5 special characters and prepare query
-        var ftsQuery = PrepareFtsQuery(query);
+        var terms = EvidenceText.Terms(query);
+        var termKeys = EvidenceText.Keys(terms);
+        var ftsQuery = PrepareFtsQuery(terms, termKeys.Length);
         if (ftsQuery.Length == 0 || limit < 1) return [];
         
+        // Ask the same tokenizer that chose the row where its matching
+        // words are. A prefix or a folded accent may have no literal match.
+        var marker = $"\u001e{Guid.NewGuid():N}\u001f";
         command.CommandText = """
-            SELECT c.Id, c.DocumentId, c.Content, c.ChunkIndex, c.Embedding, bm25(ChunksFts) as score
+            SELECT c.Id, c.DocumentId, c.Content, c.ChunkIndex, c.Embedding, bm25(ChunksFts) as score,
+                   highlight(ChunksFts, 0, @marker, @marker) AS marked
             FROM ChunksFts fts
             JOIN Chunks c ON c.Id = fts.rowid
             JOIN Documents d ON d.Id = c.DocumentId
@@ -522,19 +528,22 @@ public partial class DatabaseService : IDatabaseService
             LIMIT @limit
             """;
         command.Parameters.AddWithValue("@query", ftsQuery);
+        command.Parameters.AddWithValue("@marker", marker);
         command.Parameters.AddWithValue("@limit", limit);
 
         var results = new List<(RagChunk, double)>();
         using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {
+            var content = reader.GetString(2);
             var chunk = new RagChunk
             {
                 Id = reader.GetInt64(0),
                 DocumentId = reader.GetInt64(1),
-                Content = reader.GetString(2),
+                Content = content,
                 ChunkIndex = reader.GetInt32(3),
-                Embedding = reader.IsDBNull(4) ? null : reader.GetString(4)
+                Embedding = reader.IsDBNull(4) ? null : reader.GetString(4),
+                KeywordMatches = EvidenceText.Locate(content, reader.GetString(6), marker, termKeys)
             };
             var score = Math.Abs(reader.GetDouble(5)); // BM25 returns negative scores
             results.Add((chunk, score));
@@ -542,8 +551,11 @@ public partial class DatabaseService : IDatabaseService
         return results;
     }
 
-    private static string PrepareFtsQuery(string query) =>
-        string.Join(" OR ", EvidenceText.Terms(query).Select(t => $"\"{t}\"*"));
+    private static string PrepareFtsQuery(string[] terms, int count) =>
+        // In a longer query one letter or digit is a whole word. On its
+        // own it can still be the start of the word being typed.
+        string.Join(" OR ", terms.Select(t => EvidenceText.AllowPrefix(EvidenceText.TermKey(t), count)
+            ? $"\"{t}\"*" : $"\"{t}\""));
 
     public async Task<string?> GetDocumentNameAsync(long documentId)
     {

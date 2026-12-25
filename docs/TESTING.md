@@ -2,6 +2,18 @@
 
 [Guide](GUIDE.md) · [Architecture](ARCHITECTURE.md) · [Contribution notes](../CONTRIBUTING.md)
 
+## Check the portable reader
+
+Run the [passage example](PASSAGES.md) on any supported .NET 11 desktop platform. The check compares a fresh set of SQLite results to the offline page, including each original text range and the byte limits. The sample project has a separate lock file and builds outside the Windows solution.
+
+```sh
+dotnet restore tools/Passages --locked-mode
+dotnet build tools/Passages -c Release --no-restore
+python3 scripts/qa/check-passages.py
+```
+
+[Integration examples](../WPFLLM.Tests/Integration/EvidenceTests.cs) · [Offset and trace tests](../WPFLLM.Tests/Unit/KeywordMatchTests.cs)
+
 ## Offline checks
 
 From the repository root, use the .NET 11 SDK. The first restore needs access to public NuGet packages. The desktop project declares `win-x64` and supports cross-compilation. Leave the core library and tests portable.
