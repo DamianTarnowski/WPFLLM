@@ -59,9 +59,12 @@ A verified badge means the displayed text matches the stored range at the time o
 
 Use the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). Windows x64 runs the desktop app. The core library and its portable tests also run on Linux.
 
+These commands build the .NET 11 source on `codex/portfolio`. The published 2.0 ZIP is a separate build. If you already have this revision, skip the first two commands.
+
+1. `git clone --branch codex/portfolio https://github.com/DamianTarnowski/WPFLLM.git`
+2. `cd WPFLLM`
+
 ```powershell
-git clone https://github.com/DamianTarnowski/WPFLLM.git
-cd WPFLLM
 dotnet restore WPFLLM.sln --locked-mode
 dotnet build WPFLLM.sln -c Release --no-restore
 dotnet test WPFLLM.Tests/WPFLLM.Tests.csproj -c Release --no-build

@@ -50,9 +50,12 @@ Ostatnie polecenie usuwa dokument wyłącznie z tymczasowej biblioteki demonstra
 
 Do kompilacji potrzebujesz [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0).
 
+Polecenia kompilują wersję .NET 11 z gałęzi `codex/portfolio`. Wydanie 2.0 w pliku ZIP pochodzi z osobnej kompilacji. Jeśli masz już tę wersję kodu, pomiń pierwsze dwa polecenia.
+
+1. `git clone --branch codex/portfolio https://github.com/DamianTarnowski/WPFLLM.git`
+2. `cd WPFLLM`
+
 ```powershell
-git clone https://github.com/DamianTarnowski/WPFLLM.git
-cd WPFLLM
 dotnet restore WPFLLM.sln --locked-mode
 dotnet build WPFLLM.sln -c Release --no-restore
 dotnet test WPFLLM.Tests/WPFLLM.Tests.csproj -c Release --no-build
