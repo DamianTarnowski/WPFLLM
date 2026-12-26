@@ -2,7 +2,7 @@
 
 **Znajdź fragment, sprawdź jego kontekst i wstaw cytat do rozmowy.** WPFLLM przeszukuje pliki na komputerze i czyta notatki z projektu [LLM Memory](https://github.com/DamianTarnowski/llm-memory). Na początek wystarczy Windows x64. Przykład działa bez konta, modelu i internetu.
 
-**[Pobierz wersję dla Windows x64](https://github.com/DamianTarnowski/WPFLLM/releases/download/v2.0.0/WPFLLM-v2.0.0-win-x64.zip)** · [Suma SHA-256](https://github.com/DamianTarnowski/WPFLLM/releases/download/v2.0.0/SHA256SUMS.txt) · [Przykład w przeglądarce](#sprawdź-cytat-w-przeglądarce) · [Prywatność](PRIVACY.md) · [English](README.md)
+**[Pobierz wersję dla Windows x64](https://github.com/DamianTarnowski/WPFLLM/releases/download/v2.0.0/WPFLLM-v2.0.0-win-x64.zip)** · [Suma SHA-256](https://github.com/DamianTarnowski/WPFLLM/releases/download/v2.0.0/SHA256SUMS.txt) · [Sprawdź cytat online](https://app.aidamian.uk/portfolio/#pl/reader) · [Prywatność](PRIVACY.md) · [English](README.md)
 
 [![Polski widok Źródła z podświetloną instrukcją wejścia do obserwatorium po 22:00.](docs/assets/sources-pl.png)](docs/assets/sources-pl.png)
 
@@ -17,9 +17,11 @@ Profil demonstracyjny znika po zwykłym zamknięciu programu. Do pracy z własn�
 
 ## Sprawdź cytat w przeglądarce
 
-[![Wyszukiwanie „wejscie” zwraca oryginalną pisownię „wejście”. Cytat jest podświetlony w tekście przewodnika.](docs/assets/observatory-pl.png)](docs/observatory.html)
+[![Wyszukiwanie „wejscie” zwraca oryginalną pisownię „wejście”. Cytat jest podświetlony w tekście przewodnika.](docs/assets/observatory-pl.png)](https://app.aidamian.uk/portfolio/#pl/reader)
 
-Otwórz `docs/observatory.html` z tej gałęzi albo pobierz plik z GitHuba przyciskiem **Download raw file**. Wybierz **PL**. Strona działa bez internetu i zawiera dziesięć wyników z rzeczywistego wyszukiwania w przykładowych bibliotekach SQLite. Wersja dla Windows podlinkowana wyżej to wydanie 2.0.0. Poprawki wyszukiwania i nowy przykład są na tej gałęzi.
+**[Otwórz obserwatorium](https://app.aidamian.uk/portfolio/#pl/reader)** i zmień limit danych. W obu wersjach językowych możesz rozwinąć **Jak to działa**, żeby zobaczyć cytat w oryginalnym dokumencie.
+
+Aby powtórzyć próbę bez internetu, pobierz [plik HTML](docs/observatory.html) przez **Download raw file** i wybierz **PL**. Dziesięć wyników pochodzi z wyszukiwania w przykładowych bibliotekach SQLite. Wydanie Windows 2.0.0 powstało przed tymi zmianami.
 
 **Sprawdź sam.** Przy limicie 256 bajtów nie mieści się żaden pasujący wiersz. Przy 320 zapytanie `wejscie` odnajduje instrukcję z oryginalnym słowem „wejście”. Przy 420 zmieści się też wskazówka o dzwonku. Wybierz **Porównaj ze źródłem**, żeby sprawdzić cytat na zapisanej kopii.
 
@@ -50,9 +52,9 @@ Ostatnie polecenie usuwa dokument wyłącznie z tymczasowej biblioteki demonstra
 
 Do kompilacji potrzebujesz [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0).
 
-Polecenia kompilują wersję .NET 11 z gałęzi `codex/portfolio`. Wydanie 2.0 w pliku ZIP pochodzi z osobnej kompilacji. Jeśli masz już tę wersję kodu, pomiń pierwsze dwa polecenia.
+Polecenia kompilują bieżący kod .NET 11. Jeśli masz już repozytorium, zacznij w katalogu głównym i pomiń dwa pierwsze polecenia.
 
-1. `git clone --branch codex/portfolio https://github.com/DamianTarnowski/WPFLLM.git`
+1. `git clone https://github.com/DamianTarnowski/WPFLLM.git`
 2. `cd WPFLLM`
 
 ```powershell
